@@ -85,8 +85,8 @@ function addBough(instance, index, a, b, radius) {
 function addSpray(slot, position, direction, length, width, depth, roll = 0) {
   foliageDummy.position.copy(position);
   foliageDummy.scale.set(width, depth, length);
-  foliageDummy.quaternion.setFromUnitVectors(up, direction.clone().normalize());
-  foliageDummy.rotateY(roll);
+  foliageDummy.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), direction.clone().normalize());
+  foliageDummy.rotateZ(roll);
   foliageDummy.updateMatrix(); sprayInstances[slot].setMatrixAt(sprayCounts[slot]++, foliageDummy.matrix);
 }
 for (let tier = 0; tier < 8; tier++) {
