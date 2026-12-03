@@ -322,7 +322,7 @@ function selectEnvelope(item) {
   const front = new THREE.Vector3(0, 0, 1).applyQuaternion(item.group.getWorldQuaternion(new THREE.Quaternion())).normalize();
   const viewTarget = world.clone().add(new THREE.Vector3(0, 0.08, 0));
   // The paper's front (+Z) faces the camera directly, rather than being viewed edge-on.
-  animateCamera(viewTarget.clone().add(front.multiplyScalar(2.75)), viewTarget, 900);
+  animateCamera(viewTarget.clone().add(front.multiplyScalar(1.9)), viewTarget, 900);
 }
 function closeEnvelope() {
   if (!selected) return;
@@ -333,8 +333,7 @@ function closeEnvelope() {
   treeGroup.rotation.y = 0;
   cameraTween = null;
   controls.enabled = false;
-  controls.target.set(0, 3.1, 0);
-  animateCamera(new THREE.Vector3(8.6,5.1,12.8), new THREE.Vector3(0,3.1,0), 1000, true);
+  animateCamera(new THREE.Vector3(8.6,5.1,12.8), new THREE.Vector3(0,3.1,0), 1100, true);
 }
 backButton.addEventListener('click', closeEnvelope);
 function hitEnvelope(event, item = null) {
