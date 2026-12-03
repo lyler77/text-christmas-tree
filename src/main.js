@@ -56,69 +56,84 @@ const trunk = new THREE.Mesh(
 );
 trunk.position.y = 1.05;
 trunk.castShadow = true;
-scene.add(trunk);
+const treeGroup = new THREE.Group();
+scene.add(treeGroup);
+treeGroup.add(trunk);
 
-// Individual tapered boughs form a layered fir silhouette; the small needle clusters
-// keep the tree from reading as a stack of smooth cones.
+// A deliberately structured fir: tiered whorls, repeated branch angles and
+// paired secondary boughlets. No random scattering, so the silhouette reads clearly.
 const branchMat = new THREE.MeshStandardMaterial({ color: 0x174d3c, roughness: 0.88, side: THREE.DoubleSide });
 const needleMat = new THREE.MeshStandardMaterial({ color: 0x28664b, roughness: 0.82 });
-const branchGeo = new THREE.ConeGeometry(1, 1, 7, 1);
-const branchInstances = new THREE.InstancedMesh(branchGeo, branchMat, 420);
-const needleGeo = new THREE.ConeGeometry(0.11, 0.62, 5);
-const needleInstances = new THREE.InstancedMesh(needleGeo, needleMat, 1900);
+const branchGeo = new THREE.ConeGeometry(0.115, 1, 7, 1);
+const branchletGeo = new THREE.ConeGeometry(0.075, 1, 6, 1);
+const needleGeo = new THREE.ConeGeometry(0.052, 0.42, 5);
+const tierCount = 10;
+const armsPerTier = 12;
+const branchInstances = new THREE.InstancedMesh(branchGeo, branchMat, tierCount * armsPerTier);
+const branchletInstances = new THREE.InstancedMesh(branchletGeo, branchMat, tierCount * armsPerTier * 8);
+const needleInstances = new THREE.InstancedMesh(needleGeo, needleMat, tierCount * armsPerTier * 8 * 3);
 const dummy = new THREE.Object3D();
-let bi = 0, ni = 0;
-for (let tier = 0; tier < 9; tier++) {
-  const y = 1.15 + tier * 0.66;
-  const radius = 2.45 * (1 - tier / 10.2);
-  const arms = 13;
-  for (let j = 0; j < arms; j++) {
-    const a = (j / arms) * Math.PI * 2 + tier * 0.31;
-    const length = radius * (0.8 + Math.random() * 0.28);
-    const start = new THREE.Vector3(Math.cos(a) * 0.08, y, Math.sin(a) * 0.08);
-    const end = new THREE.Vector3(Math.cos(a) * length, y - 0.34 - Math.random() * 0.18, Math.sin(a) * length);
-    const mid = start.clone().add(end).multiplyScalar(0.5);
-    dummy.position.copy(mid);
-    dummy.scale.set(0.13 + tier * 0.004, length * 1.18, 0.13 + tier * 0.004);
-    dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.clone().sub(start).normalize());
-    dummy.rotateX(-0.18);
-    dummy.updateMatrix();
-    branchInstances.setMatrixAt(bi++, dummy.matrix);
-    for (let k = 0; k < 5; k++) {
-      const t = 0.42 + k * 0.13;
-      const p = start.clone().lerp(end, t);
-      for (let side = -1; side <= 1; side++) {
-        const spread = side * (0.18 + Math.random() * 0.12);
-        dummy.position.set(p.x + Math.cos(a + Math.PI / 2) * spread, p.y + (Math.random() - 0.5) * 0.16, p.z + Math.sin(a + Math.PI / 2) * spread);
-        dummy.scale.setScalar(0.65 + Math.random() * 0.5);
-        dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.cos(a) * 0.45, 0.25 + Math.random() * 0.35, Math.sin(a) * 0.45).normalize());
-        dummy.updateMatrix();
-        needleInstances.setMatrixAt(ni++, dummy.matrix);
+const up = new THREE.Vector3(0, 1, 0);
+let bi = 0, bli = 0, ni = 0;
+
+function placeTapered(instance, index, start, end, thickness) {
+  const direction = end.clone().sub(start);
+  dummy.position.copy(start).add(end).multiplyScalar(0.5);
+  dummy.scale.set(thickness, direction.length(), thickness);
+  dummy.quaternion.setFromUnitVectors(up, direction.normalize());
+  dummy.updateMatrix();
+  instance.setMatrixAt(index, dummy.matrix);
+}
+
+for (let tier = 0; tier < tierCount; tier++) {
+  const y = 1.18 + tier * 0.59;
+  const crownRadius = 2.52 * (1 - tier / 10.35);
+  const armLength = crownRadius * 0.98;
+  for (let arm = 0; arm < armsPerTier; arm++) {
+    const angle = (arm / armsPerTier) * Math.PI * 2 + (tier % 2) * Math.PI / armsPerTier + tier * 0.11;
+    const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+    const tangent = new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle));
+    const root = new THREE.Vector3(radial.x * 0.08, y, radial.z * 0.08);
+    const tip = new THREE.Vector3(radial.x * armLength, y - 0.42, radial.z * armLength);
+    placeTapered(branchInstances, bi++, root, tip, 0.12 * (1 - tier * 0.035));
+
+    // Four evenly spaced pairs of upward-sweeping branchlets along each bough.
+    for (let n = 0; n < 4; n++) {
+      const t = 0.34 + n * 0.155;
+      const anchor = root.clone().lerp(tip, t);
+      for (const side of [-1, 1]) {
+        const sweep = 0.30 + t * 0.23;
+        const end = anchor.clone()
+          .add(radial.clone().multiplyScalar(sweep))
+          .add(tangent.clone().multiplyScalar(side * (0.20 + t * 0.10)))
+          .add(new THREE.Vector3(0, 0.12 + t * 0.08, 0));
+        placeTapered(branchletInstances, bli++, anchor, end, 0.075);
+
+        // Three compact needle sprays sit on each branchlet in a repeated rhythm.
+        for (let q = 0; q < 3; q++) {
+          const nt = 0.42 + q * 0.25;
+          const p = anchor.clone().lerp(end, nt);
+          const spray = radial.clone().multiplyScalar(0.42)
+            .add(tangent.clone().multiplyScalar(side * 0.34))
+            .add(new THREE.Vector3(0, 0.72 + q * 0.08, 0)).normalize();
+          dummy.position.copy(p);
+          dummy.scale.set(0.72, 0.82 + q * 0.08, 0.72);
+          dummy.quaternion.setFromUnitVectors(up, spray);
+          dummy.updateMatrix();
+          needleInstances.setMatrixAt(ni++, dummy.matrix);
+        }
       }
     }
   }
 }
 branchInstances.count = bi;
+branchletInstances.count = bli;
 needleInstances.count = ni;
-branchInstances.castShadow = needleInstances.castShadow = true;
-branchInstances.receiveShadow = true;
-scene.add(branchInstances, needleInstances);
+branchInstances.castShadow = branchletInstances.castShadow = needleInstances.castShadow = true;
+branchInstances.receiveShadow = branchletInstances.receiveShadow = true;
+treeGroup.add(branchInstances, branchletInstances, needleInstances);
 
-// Fine twigs and small warm ornaments establish scale and sparkle.
-const twigGeo = new THREE.ConeGeometry(0.045, 0.72, 5);
-const twigs = new THREE.InstancedMesh(twigGeo, needleMat, 900);
-let ti = 0;
-for (let i = 0; i < 900; i++) {
-  const y = 1.25 + Math.random() * 5.5;
-  const r = (2.5 * (1 - (y - 1) / 8)) * (0.55 + Math.random() * 0.42);
-  const a = Math.random() * Math.PI * 2;
-  dummy.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
-  dummy.scale.set(0.55 + Math.random() * 0.8, 0.55 + Math.random() * 0.9, 0.55 + Math.random() * 0.8);
-  dummy.rotation.set(Math.random() * 0.6, a, Math.PI * 0.35 + Math.random() * 0.5);
-  dummy.updateMatrix();
-  twigs.setMatrixAt(ti++, dummy.matrix);
-}
-scene.add(twigs);
+// Fine branch tips follow the same tiered spiral instead of being scattered randomly.
 
 const gold = new THREE.MeshStandardMaterial({ color: 0xe6bd73, metalness: 0.72, roughness: 0.24, emissive: 0x4a2b0b, emissiveIntensity: 0.24 });
 const ruby = new THREE.MeshStandardMaterial({ color: 0xa83d38, metalness: 0.38, roughness: 0.22 });
@@ -133,7 +148,7 @@ for (let i = 0; i < 46; i++) {
   const mesh = new THREE.Mesh(baubleGeo, [gold, ruby, pearl][i % 3]);
   mesh.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
   mesh.castShadow = true;
-  scene.add(mesh);
+  treeGroup.add(mesh);
   baubles.push(mesh);
 }
 
@@ -150,14 +165,14 @@ const garland = new THREE.Mesh(
   new THREE.TubeGeometry(new THREE.CatmullRomCurve3(garlandPoints), 420, 0.025, 5, false),
   new THREE.MeshStandardMaterial({ color: 0xd6a85f, emissive: 0x8a4d16, emissiveIntensity: 0.7, metalness: 0.55 })
 );
-scene.add(garland);
+treeGroup.add(garland);
 const bulbGeo = new THREE.SphereGeometry(0.055, 10, 8);
 const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd98b });
 for (let i = 0; i < 110; i += 2) {
   const p = garlandPoints[i * 2];
   const bulb = new THREE.Mesh(bulbGeo, bulbMat);
   bulb.position.copy(p);
-  scene.add(bulb);
+  treeGroup.add(bulb);
 }
 
 const star = new THREE.Mesh(
@@ -165,7 +180,7 @@ const star = new THREE.Mesh(
   new THREE.MeshStandardMaterial({ color: 0xffe0a0, emissive: 0xffb94d, emissiveIntensity: 1.6, metalness: 0.4, roughness: 0.2 })
 );
 star.position.y = 7.12;
-scene.add(star);
+treeGroup.add(star);
 
 // Floating snow particles.
 const snowCount = 1250;
@@ -235,7 +250,7 @@ for (let i = 0; i < 5; i++) {
   const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), mat);
   mesh.castShadow = true;
   group.add(mesh);
-  scene.add(group);
+  treeGroup.add(group);
   ribbonMeshes.push({ mesh, group, index: i, base: group.position.clone() });
 }
 
@@ -319,6 +334,7 @@ function render() {
     positions.setX(i, positions.getX(i) + Math.sin(elapsed * 0.35 + i) * 0.0015);
   }
   positions.needsUpdate = true;
+  if (!selected) treeGroup.rotation.y = elapsed * 0.12;
   star.rotation.y = elapsed * 0.24;
   baubles.forEach((b, i) => { b.rotation.y = Math.sin(elapsed * 0.5 + i) * 0.08; });
   if (cameraTween) {
