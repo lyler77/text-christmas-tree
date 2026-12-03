@@ -64,13 +64,18 @@ ground.receiveShadow = true;
 scene.add(ground);
 
 const trunk = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.22, 0.38, 2.45, 14),
-  new THREE.MeshStandardMaterial({ color: 0x765038, roughness: 0.96 })
+  new THREE.CylinderGeometry(0.30, 0.46, 2.85, 16),
+  new THREE.MeshStandardMaterial({ color: 0x805638, roughness: 0.94 })
 );
-trunk.position.y = 1.20;
+trunk.position.y = 1.40;
 trunk.castShadow = true;
+const treePivot = new THREE.Group();
+treePivot.position.y = 3.1;
 const treeGroup = new THREE.Group();
-scene.add(treeGroup);
+treeGroup.position.y = -3.1;
+treePivot.add(treeGroup);
+treePivot.rotation.order = 'ZXY';
+scene.add(treePivot);
 treeGroup.add(trunk);
 
 // Natural pine crown built from layered boughs and thousands of individual needles.
@@ -123,7 +128,7 @@ function addNeedleSpray(start, end, radial, tangent, seed, slot) {
   }
 }
 for (let tier = 0; tier < 8; tier++) {
-  const y = 1.18 + tier * 0.80;
+  const y = 1.42 + tier * 0.80;
   const radius = 2.58 * Math.pow(1 - tier / 8.25, 0.92);
   const armCount = tier < 2 ? 8 : 7;
   for (let arm = 0; arm < armCount; arm++) {
@@ -208,7 +213,7 @@ const garland = new THREE.Mesh(
 treeGroup.add(garland);
 const bulbGeo = new THREE.SphereGeometry(0.060, 12, 10);
 const bulbMat = new THREE.MeshStandardMaterial({
-  color: 0xffe3a6, emissive: 0xffa52f, emissiveIntensity: 2.8,
+  color: 0xffedc2, emissive: 0xffa52f, emissiveIntensity: 4.2,
   roughness: 0.22, metalness: 0.05
 });
 const glowCanvas = document.createElement('canvas');
@@ -220,7 +225,7 @@ glowGradient.addColorStop(0.20, 'rgba(255,190,95,0.30)');
 glowGradient.addColorStop(1, 'rgba(255,170,70,0)');
 glowCtx.fillStyle = glowGradient; glowCtx.fillRect(0, 0, 128, 128);
 const glowTexture = new THREE.CanvasTexture(glowCanvas);
-const glowMaterial = new THREE.SpriteMaterial({ map: glowTexture, color: 0xffd28a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.72 });
+const glowMaterial = new THREE.SpriteMaterial({ map: glowTexture, color: 0xffd28a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.86 });
 const bulbSprites = [];
 const garlandLights = [];
 for (let i = 0; i < 110; i += 2) {
@@ -228,11 +233,11 @@ for (let i = 0; i < 110; i += 2) {
   const bulb = new THREE.Mesh(bulbGeo, bulbMat);
   bulb.position.copy(p);
   treeGroup.add(bulb);
-  const halo = new THREE.Sprite(glowMaterial);
-  halo.position.copy(p); halo.scale.set(0.46, 0.46, 1);
+  const halo = new THREE.Sprite(glowMaterial.clone());
+  halo.position.copy(p); halo.scale.set(0.58, 0.58, 1);
   treeGroup.add(halo); bulbSprites.push(halo);
-  if (i % 18 === 0) {
-    const point = new THREE.PointLight(0xffbd68, 2.2, 2.8, 2);
+  if (i % 12 === 0) {
+    const point = new THREE.PointLight(0xffc477, 3.2, 3.4, 2);
     point.position.copy(p); treeGroup.add(point); garlandLights.push(point);
   }
 }
@@ -355,7 +360,8 @@ let selected = null;
 let isClosing = false;
 let overviewCameraPosition = camera.position.clone();
 let overviewCameraTarget = controls.target.clone();
-let overviewTreeRotation = treeGroup.rotation.y;
+let overviewTreeRotation = treePivot.rotation.y;
+let overviewTreePitch = treePivot.rotation.x;
 const panel = document.querySelector('#wish-panel');
 const title = document.querySelector('#wish-title');
 const message = document.querySelector('#wish-message');
@@ -369,7 +375,8 @@ function selectEnvelope(item) {
   panel.hidden = false; backButton.hidden = true; intro.hidden = true;
   overviewCameraPosition.copy(camera.position);
   overviewCameraTarget.copy(controls.target);
-  overviewTreeRotation = treeGroup.rotation.y;
+  overviewTreeRotation = treePivot.rotation.y;
+  overviewTreePitch = treePivot.rotation.x;
   controls.enabled = false;
   isClosing = false;
   item.opened = true;
@@ -377,16 +384,25 @@ function selectEnvelope(item) {
 
   // Turn the whole tree in place until this envelope faces the camera.
   const envelopeAngle = Math.atan2(item.group.position.z, item.group.position.x);
-  const cameraAngle = Math.atan2(camera.position.z, camera.position.x);
+  const cameraAngle = Math.atan2(
+    overviewCameraPosition.z - overviewCameraTarget.z,
+    overviewCameraPosition.x - overviewCameraTarget.x
+  );
   const targetRotation = envelopeAngle - cameraAngle;
   const rotationDelta = Math.atan2(
-    Math.sin(targetRotation - treeGroup.rotation.y),
-    Math.cos(targetRotation - treeGroup.rotation.y)
+    Math.sin(targetRotation - treePivot.rotation.y),
+    Math.cos(targetRotation - treePivot.rotation.y)
   );
+  const envelopeElevation = Math.atan2(item.group.position.y - 3.1, Math.hypot(item.group.position.x, item.group.position.z));
+  const cameraElevation = Math.atan2(
+    overviewCameraPosition.y - overviewCameraTarget.y,
+    Math.hypot(overviewCameraPosition.x - overviewCameraTarget.x, overviewCameraPosition.z - overviewCameraTarget.z)
+  );
+  const pitchDelta = envelopeElevation - cameraElevation;
   const targetPosition = overviewCameraTarget.clone().add(
-    overviewCameraPosition.clone().sub(overviewCameraTarget).multiplyScalar(0.68)
+    overviewCameraPosition.clone().sub(overviewCameraTarget).multiplyScalar(0.62)
   );
-  animateScene(targetPosition, overviewCameraTarget.clone(), treeGroup.rotation.y + rotationDelta, 1250);
+  animateScene(targetPosition, overviewCameraTarget.clone(), treePivot.rotation.y + rotationDelta, treePivot.rotation.x + pitchDelta, 1250);
 }
 function closeEnvelope() {
   if (!selected) return;
@@ -398,10 +414,14 @@ function closeEnvelope() {
   isClosing = true;
   controls.enabled = false;
   const rotationDelta = Math.atan2(
-    Math.sin(overviewTreeRotation - treeGroup.rotation.y),
-    Math.cos(overviewTreeRotation - treeGroup.rotation.y)
+    Math.sin(overviewTreeRotation - treePivot.rotation.y),
+    Math.cos(overviewTreeRotation - treePivot.rotation.y)
   );
-  animateScene(overviewCameraPosition.clone(), overviewCameraTarget.clone(), treeGroup.rotation.y + rotationDelta, 1250);
+  const pitchDelta = Math.atan2(
+    Math.sin(overviewTreePitch - treePivot.rotation.x),
+    Math.cos(overviewTreePitch - treePivot.rotation.x)
+  );
+  animateScene(overviewCameraPosition.clone(), overviewCameraTarget.clone(), treePivot.rotation.y + rotationDelta, treePivot.rotation.x + pitchDelta, 1250);
 }
 backButton.addEventListener('click', closeEnvelope);
 function hitEnvelope(event, item = null) {
@@ -438,7 +458,7 @@ document.addEventListener('pointerdown', (event) => {
 });
 
 let cameraTween = null;
-function animateScene(position, target, treeRotation, duration) {
+function animateScene(position, target, treeRotation, treePitch, duration) {
   cameraTween = {
     start: performance.now(),
     duration,
@@ -446,8 +466,10 @@ function animateScene(position, target, treeRotation, duration) {
     to: position,
     fromTarget: controls.target.clone(),
     toTarget: target,
-    fromTreeRotation: treeGroup.rotation.y,
-    toTreeRotation: treeRotation
+    fromTreeRotation: treePivot.rotation.y,
+    toTreeRotation: treeRotation,
+    fromTreePitch: treePivot.rotation.x,
+    toTreePitch: treePitch
   };
 }
 
@@ -480,7 +502,7 @@ function render() {
     positions.setX(i, positions.getX(i) + Math.sin(elapsed * 0.35 + i) * 0.0015);
   }
   positions.needsUpdate = true;
-  if (!selected && !isClosing) treeGroup.rotation.y += Math.min(0.05, elapsed - (render.lastElapsed || 0)) * 0.12;
+  if (!selected && !isClosing) treePivot.rotation.y += Math.min(0.05, elapsed - (render.lastElapsed || 0)) * 0.12;
   render.lastElapsed = elapsed;
   envelopeItems.forEach(item => {
     const target = item.opened ? 1 : 0;
@@ -500,23 +522,29 @@ function render() {
   });
   bulbSprites.forEach((sprite, i) => {
     const pulse = 0.88 + Math.sin(elapsed * 2.0 + i * 0.61) * 0.12;
-    sprite.scale.setScalar(0.46 * pulse);
-    sprite.material.opacity = 0.58 + pulse * 0.16;
+    sprite.scale.setScalar(0.58 * pulse);
+    sprite.material.opacity = 0.72 + pulse * 0.20;
   });
   if (cameraTween) {
     const t = Math.min(1, (performance.now() - cameraTween.start) / cameraTween.duration);
     const eased = t * t * (3 - 2 * t);
     camera.position.lerpVectors(cameraTween.from, cameraTween.to, eased);
     controls.target.lerpVectors(cameraTween.fromTarget, cameraTween.toTarget, eased);
-    treeGroup.rotation.y = THREE.MathUtils.lerp(
+    treePivot.rotation.y = THREE.MathUtils.lerp(
       cameraTween.fromTreeRotation,
       cameraTween.toTreeRotation,
+      eased
+    );
+    treePivot.rotation.x = THREE.MathUtils.lerp(
+      cameraTween.fromTreePitch,
+      cameraTween.toTreePitch,
       eased
     );
     if (t >= 1) {
       camera.position.copy(cameraTween.to);
       controls.target.copy(cameraTween.toTarget);
-      treeGroup.rotation.y = cameraTween.toTreeRotation;
+      treePivot.rotation.y = cameraTween.toTreeRotation;
+      treePivot.rotation.x = cameraTween.toTreePitch;
       cameraTween = null;
       // Recreate controls at the exact settled pose so no old drag/zoom delta can shift it.
       const settledTarget = controls.target.clone();
