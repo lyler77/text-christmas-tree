@@ -649,19 +649,17 @@ for (let i = 0; i < envelopeWishes.length; i++) {
   const radial = anchor.radial.clone();
   const y = anchor.position.y - 0.12;
   const group = new THREE.Group();
-  group.position.copy(anchor.position)
-    .add(radial.clone().multiplyScalar(0.42))
-    .add(viewDir.clone().multiplyScalar(0.82));
+  group.position.copy(anchor.position).add(viewDir.clone().multiplyScalar(0.78));
   group.position.y = y;
   // Local +Z faces the initial camera; the cord curves backward toward the supporting twig.
   group.rotation.y = Math.atan2(viewDir.x, viewDir.z);
   const cordCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-0.17, 0.31, 0.035),
-    new THREE.Vector3(-0.19, 0.48, -0.30),
-    new THREE.Vector3(-0.16, 0.68, -0.42),
-    new THREE.Vector3(0, 0.73, -0.48),
-    new THREE.Vector3(0.16, 0.68, -0.42),
-    new THREE.Vector3(0.19, 0.48, -0.30),
+    new THREE.Vector3(-0.19, 0.48, -0.48),
+    new THREE.Vector3(-0.16, 0.68, -0.66),
+    new THREE.Vector3(0, 0.73, -0.78),
+    new THREE.Vector3(0.16, 0.68, -0.66),
+    new THREE.Vector3(0.19, 0.48, -0.48),
     new THREE.Vector3(0.17, 0.31, 0.035)
   ]);
   const cord = new THREE.Mesh(new THREE.TubeGeometry(cordCurve, 18, 0.018, 6, false), new THREE.MeshStandardMaterial({ color: 0xd8bd82, metalness: 0.55, roughness: 0.35 }));
