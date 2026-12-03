@@ -138,6 +138,17 @@ for (let tier = 0; tier < 8; tier++) {
     const tangent = new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle));
     const reach = radius * (0.86 + seeded(seed + 2) * 0.13);
     const root = new THREE.Vector3(radial.x * 0.76, y, radial.z * 0.76);
+    const collarStart = radial.clone().multiplyScalar(0.39).setY(y);
+    const collarCurve = new THREE.CatmullRomCurve3([
+      collarStart,
+      collarStart.clone().lerp(root, 0.55).add(new THREE.Vector3(0, 0.015, 0)),
+      root
+    ]);
+    const collar = new THREE.Mesh(
+      new THREE.TubeGeometry(collarCurve, 6, Math.max(0.018, 0.052 - tier * 0.004), 5, false),
+      branchMat
+    );
+    treeGroup.add(collar);
     const mid = root.clone().add(radial.clone().multiplyScalar(reach * 0.55)).add(new THREE.Vector3(0, -reach * 0.035, 0));
     const tip = root.clone().add(radial.clone().multiplyScalar(reach)).add(new THREE.Vector3(0, -reach * (0.20 + seeded(seed + 4) * 0.10), 0));
     const mainCurve = new THREE.CatmullRomCurve3([root, mid, tip]);
@@ -270,7 +281,6 @@ const leader = new THREE.Mesh(
   new THREE.MeshStandardMaterial({ color: 0x1b5138, roughness: 0.88 })
 );
 leader.position.y = 7.22;
-leader.rotation.z = Math.PI;
 treeGroup.add(leader);
 const star = new THREE.Mesh(
   new THREE.OctahedronGeometry(0.42, 0),
@@ -421,7 +431,7 @@ function makeFold(points, material, z) {
 for (let i = 0; i < envelopeWishes.length; i++) {
   const y = 2.05 + i * 0.91;
   // Place envelopes just beyond the bough tips; the cord reaches inward to a branch.
-  const radius = 2.92 - i * 0.035;
+  const radius = 3.25 - i * 0.035;
   const angle = i * 2.18 + 0.35;
   const group = new THREE.Group();
   group.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
@@ -429,11 +439,11 @@ for (let i = 0; i < envelopeWishes.length; i++) {
   // One continuous hanging loop: its ends meet the envelope and its rear arc wraps the bough behind it.
   const cordCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-0.17, 0.31, 0.025),
-    new THREE.Vector3(-0.19, 0.48, -0.42),
-    new THREE.Vector3(-0.16, 0.68, -0.82),
-    new THREE.Vector3(0, 0.73, -0.96),
-    new THREE.Vector3(0.16, 0.68, -0.82),
-    new THREE.Vector3(0.19, 0.48, -0.42),
+    new THREE.Vector3(-0.19, 0.48, -0.52),
+    new THREE.Vector3(-0.16, 0.68, -0.92),
+    new THREE.Vector3(0, 0.73, -1.06),
+    new THREE.Vector3(0.16, 0.68, -0.92),
+    new THREE.Vector3(0.19, 0.48, -0.52),
     new THREE.Vector3(0.17, 0.31, 0.025)
   ]);
   const cord = new THREE.Mesh(new THREE.TubeGeometry(cordCurve, 18, 0.018, 6, false), new THREE.MeshStandardMaterial({ color: 0xd8bd82, metalness: 0.55, roughness: 0.35 }));
