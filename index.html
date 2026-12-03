@@ -23,6 +23,10 @@
         <p class="intro-copy">环绕这棵树，找到一封写给你的祝福。</p>
         <div class="hint"><span class="hint-dot"></span> 拖动旋转 · 滚动缩放 · 点击信封</div>
       </section>
+      <div class="motion-control" aria-label="圣诞树转速调节">
+        <label for="rotation-speed">自转速度 <span id="rotation-value">0.12×</span></label>
+        <input id="rotation-speed" type="range" min="0" max="0.45" step="0.01" value="0.12" />
+      </div>
       <nav class="scene-switcher" aria-label="切换场景">
         <button class="scene-button active" data-scene="forest">雪夜森林</button>
         <button class="scene-button" data-scene="cabin">温暖小屋</button>
