@@ -12,8 +12,7 @@ import {
   createOwnerToken,
   createPublicId,
   hashOwnerToken,
-  hashRateLimitKey,
-  verifyOwnerToken
+  hashRateLimitKey
 } from './security.js';
 
 const asyncRoute = (handler) => (req, res, next) => {
@@ -24,25 +23,33 @@ function sendError(res, status, code, message) {
   return res.status(status).json({ ok: false, error: { code, message } });
 }
 
-async function consumeRateLimit(pool, bucketKey, limit, windowSeconds) {
-  const sql = [
-    'INSERT INTO rate_limit_buckets (bucket_key, window_started_at, request_count)',
-    'VALUES ($1, NOW(), 1)',
-    'ON CONFLICT (bucket_key) DO UPDATE SET',
-    'request_count = CASE WHEN rate_limit_buckets.window_started_at <= NOW() - ($2 * INTERVAL \'1 second\') THEN 1 ELSE rate_limit_buckets.request_count + 1 END,',
-    'window_started_at = CASE WHEN rate_limit_buckets.window_started_at <= NOW() - ($2 * INTERVAL \'1 second\') THEN NOW() ELSE rate_limit_buckets.window_started_at END',
-    'RETURNING request_count'
-  ].join(' ');
-  const result = await pool.query(sql, [bucketKey, windowSeconds]);
-  return result.rows[0].request_count <= limit;
+function getBearerToken(req) {
+  const match = req.get('authorization')?.match(/^Bearer\s+(.+)$/i);
+  return match?.[1] || null;
 }
 
-function getClientKey(req, secret) {
-  return hashRateLimitKey(req.ip || req.socket.remoteAddress || 'unknown', secret);
+const RPC_ERRORS = {
+  TREE_NOT_FOUND: [404, '没有找到这棵圣诞树'],
+  WISH_NOT_FOUND: [404, '没有找到这封信'],
+  MANAGER_AUTH_FAILED: [403, '管理凭证无效'],
+  READER_AUTH_FAILED: [403, '阅读凭证无效'],
+  RATE_LIMITED: [429, '操作太频繁，请稍后再试'],
+  WISHES_CLOSED: [403, '这棵树暂时不收信了'],
+  TREE_FULL: [409, '这棵树暂时挂满了祝福'],
+  INVALID_ID: [400, '请求标识格式不正确'],
+  UNKNOWN_ACTION: [500, '服务暂时不可用，请稍后再试']
+};
+
+function respondRpcError(res, errorCode) {
+  const [status, message] = RPC_ERRORS[errorCode] || RPC_ERRORS.UNKNOWN_ACTION;
+  const code = errorCode === 'UNKNOWN_ACTION' ? 'INTERNAL_ERROR' : errorCode;
+  return sendError(res, status, code, message);
 }
 
-export function createApp({ pool, allowedOrigins = [], rateLimitSecret }) {
-  if (!pool) throw new Error('A PostgreSQL pool is required');
+export function createApp({ db, allowedOrigins = [], rateLimitSecret }) {
+  if (!db || typeof db.call !== 'function') {
+    throw new Error('A CloudBase database adapter is required');
+  }
   if (!rateLimitSecret) throw new Error('RATE_LIMIT_SECRET is required');
 
   const app = express();
@@ -63,44 +70,36 @@ export function createApp({ pool, allowedOrigins = [], rateLimitSecret }) {
   app.use(express.json({ limit: '12kb' }));
 
   app.get('/health', asyncRoute(async (_req, res) => {
-    await pool.query('SELECT 1');
-    res.json({ ok: true, data: { status: 'healthy', database: 'connected' } });
+    const result = await db.call('health');
+    return res.json({ ok: true, data: result });
   }));
 
   app.post('/api/trees', asyncRoute(async (req, res) => {
-    const ipKey = getClientKey(req, rateLimitSecret);
-    const allowed = await consumeRateLimit(pool, 'create:' + ipKey, 5, 3600);
-    if (!allowed) return sendError(res, 429, 'RATE_LIMITED', '创建太频繁，请稍后再试');
-
     const input = validateCreateTree(req.body);
     const ownerToken = createOwnerToken();
-    // In collect mode the creator is also the reader. Gift trees use a separate
-    // read-only token for the recipient so the organizer cannot spoil the surprise.
     const readerToken = input.mode === 'collect' ? ownerToken : createOwnerToken();
-    const ownerTokenHash = hashOwnerToken(ownerToken);
-    const readerTokenHash = hashOwnerToken(readerToken);
     const publicId = createPublicId();
-    const result = await pool.query(
-      'INSERT INTO trees (public_id, title, mode, recipient_name, theme, owner_token_hash, reader_token_hash) ' +
-      'VALUES ($1, $2, $3, $4, $5, $6, $7) ' +
-      'RETURNING id, public_id, title, mode, recipient_name, theme, accepting_wishes, created_at',
-      [publicId, input.title, input.mode, input.recipientName, input.theme, ownerTokenHash, readerTokenHash]
+    const bucketKey = hashRateLimitKey(
+      'create:' + (req.ip || req.socket.remoteAddress || 'unknown'),
+      rateLimitSecret
     );
-    const tree = result.rows[0];
+
+    const result = await db.call('create_tree', {
+      bucketKey,
+      publicId,
+      title: input.title,
+      mode: input.mode,
+      recipientName: input.recipientName,
+      theme: input.theme,
+      ownerTokenHash: hashOwnerToken(ownerToken),
+      readerTokenHash: hashOwnerToken(readerToken)
+    });
+    if (result?.error) return respondRpcError(res, result.error);
 
     return res.status(201).json({
       ok: true,
       data: {
-        tree: {
-          id: tree.id,
-          publicId: tree.public_id,
-          title: tree.title,
-          mode: tree.mode,
-          recipientName: tree.recipient_name,
-          theme: tree.theme,
-          acceptingWishes: tree.accepting_wishes,
-          createdAt: tree.created_at
-        },
+        tree: result.tree,
         ownerToken,
         readerToken
       }
@@ -108,217 +107,90 @@ export function createApp({ pool, allowedOrigins = [], rateLimitSecret }) {
   }));
 
   app.get('/api/trees/:publicId', asyncRoute(async (req, res) => {
-    const sql = [
-      'SELECT t.id, t.public_id, t.title, t.mode, t.recipient_name, t.theme,',
-      't.accepting_wishes, t.created_at, COUNT(w.id)::int AS wish_count,',
-      'COALESCE(JSON_AGG(JSON_BUILD_OBJECT(',
-      "'id', w.id, 'branchSlot', w.branch_slot, 'envelopeStyle', w.envelope_style",
-      ') ORDER BY w.branch_slot) FILTER (WHERE w.id IS NOT NULL),',
-      "'[]'::json) AS wishes",
-      'FROM trees t LEFT JOIN wishes w ON w.tree_id = t.id AND w.status = \'active\'',
-      'WHERE t.public_id = $1 GROUP BY t.id'
-    ].join(' ');
-    const result = await pool.query(sql, [req.params.publicId]);
-    if (!result.rowCount) return sendError(res, 404, 'TREE_NOT_FOUND', '没有找到这棵圣诞树');
-
-    const tree = result.rows[0];
-    return res.json({
-      ok: true,
-      data: {
-        tree: {
-          id: tree.id,
-          publicId: tree.public_id,
-          title: tree.title,
-          mode: tree.mode,
-          recipientName: tree.recipient_name,
-          theme: tree.theme,
-          acceptingWishes: tree.accepting_wishes,
-          wishCount: tree.wish_count,
-          wishes: tree.wishes,
-          createdAt: tree.created_at
-        }
-      }
-    });
+    const result = await db.call('get_tree', { publicId: req.params.publicId });
+    if (result?.error) return respondRpcError(res, result.error);
+    return res.json({ ok: true, data: { tree: result.tree } });
   }));
 
   app.post('/api/trees/:publicId/wishes', asyncRoute(async (req, res) => {
-    const ipKey = getClientKey(req, rateLimitSecret);
-    const allowed = await consumeRateLimit(
-      pool, 'wish:' + req.params.publicId + ':' + ipKey, 5, 600
-    );
-    if (!allowed) return sendError(res, 429, 'RATE_LIMITED', '提交太频繁，请稍后再试');
-
     const input = validateCreateWish(req.body);
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      const treeResult = await client.query(
-        'SELECT id, accepting_wishes, next_branch_slot FROM trees WHERE public_id = $1 FOR UPDATE',
-        [req.params.publicId]
-      );
-      if (!treeResult.rowCount) {
-        await client.query('ROLLBACK');
-        return sendError(res, 404, 'TREE_NOT_FOUND', '没有找到这棵圣诞树');
-      }
-      const tree = treeResult.rows[0];
-      if (!tree.accepting_wishes) {
-        await client.query('ROLLBACK');
-        return sendError(res, 403, 'WISHES_CLOSED', '这棵树暂时不收信了');
-      }
-      if (tree.next_branch_slot >= MAX_WISHES_PER_TREE) {
-        await client.query('ROLLBACK');
-        return sendError(res, 409, 'TREE_FULL', '这棵树暂时挂满了祝福');
-      }
-
-      const branchSlot = tree.next_branch_slot;
-      await client.query(
-        'UPDATE trees SET next_branch_slot = next_branch_slot + 1, updated_at = NOW() WHERE id = $1',
-        [tree.id]
-      );
-      const wishResult = await client.query(
-        'INSERT INTO wishes (tree_id, sender_name, content, envelope_style, branch_slot) ' +
-        'VALUES ($1, $2, $3, $4, $5) ' +
-        'RETURNING id, sender_name, envelope_style, branch_slot, created_at',
-        [tree.id, input.senderName, input.content, input.envelopeStyle, branchSlot]
-      );
-      await client.query('COMMIT');
-
-      return res.status(201).json({
-        ok: true,
-        data: {
-          wish: {
-            id: wishResult.rows[0].id,
-            senderName: wishResult.rows[0].sender_name,
-            envelopeStyle: wishResult.rows[0].envelope_style,
-            branchSlot: wishResult.rows[0].branch_slot,
-            createdAt: wishResult.rows[0].created_at
-          }
-        }
-      });
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
-  }));
-
-  const requireOwner = asyncRoute(async (req, res, next) => {
-    const match = req.get('authorization')?.match(/^Bearer\s+(.+)$/i);
-    if (!match) return sendError(res, 401, 'MANAGER_AUTH_REQUIRED', '需要创建者管理凭证');
-    const result = await pool.query(
-      'SELECT id, owner_token_hash FROM trees WHERE public_id = $1',
-      [req.params.publicId]
+    const bucketKey = hashRateLimitKey(
+      'wish:' + req.params.publicId + ':' + (req.ip || req.socket.remoteAddress || 'unknown'),
+      rateLimitSecret
     );
-    if (!result.rowCount) return sendError(res, 404, 'TREE_NOT_FOUND', '没有找到这棵圣诞树');
-    if (!verifyOwnerToken(match[1], result.rows[0].owner_token_hash)) {
-      return sendError(res, 403, 'MANAGER_AUTH_FAILED', '管理凭证无效');
-    }
-    req.treeId = result.rows[0].id;
-    next();
-  });
-
-  const requireReader = asyncRoute(async (req, res, next) => {
-    const match = req.get('authorization')?.match(/^Bearer\s+(.+)$/i);
-    if (!match) return sendError(res, 401, 'READER_AUTH_REQUIRED', '需要收件人阅读凭证');
-    const result = await pool.query(
-      'SELECT id, reader_token_hash FROM trees WHERE public_id = $1',
-      [req.params.publicId]
-    );
-    if (!result.rowCount) return sendError(res, 404, 'TREE_NOT_FOUND', '没有找到这棵圣诞树');
-    if (!verifyOwnerToken(match[1], result.rows[0].reader_token_hash)) {
-      return sendError(res, 403, 'READER_AUTH_FAILED', '阅读凭证无效');
-    }
-    req.treeId = result.rows[0].id;
-    next();
-  });
-
-  app.get('/api/trees/:publicId/manage', requireOwner, asyncRoute(async (req, res) => {
-    const results = await Promise.all([
-      pool.query(
-        'SELECT id, public_id, title, mode, recipient_name, theme, accepting_wishes, created_at ' +
-        'FROM trees WHERE id = $1',
-        [req.treeId]
-      ),
-      pool.query(
-        'SELECT id, sender_name, envelope_style, branch_slot, is_read, created_at ' +
-        'FROM wishes WHERE tree_id = $1 AND status = \'active\' ORDER BY created_at DESC',
-        [req.treeId]
-      )
-    ]);
-    const tree = results[0].rows[0];
-    return res.json({
-      ok: true,
-      data: {
-        tree: {
-          id: tree.id,
-          publicId: tree.public_id,
-          title: tree.title,
-          mode: tree.mode,
-          recipientName: tree.recipient_name,
-          theme: tree.theme,
-          acceptingWishes: tree.accepting_wishes,
-          createdAt: tree.created_at
-        },
-        wishes: results[1].rows.map((wish) => ({
-          id: wish.id,
-          senderName: wish.sender_name,
-          envelopeStyle: wish.envelope_style,
-          branchSlot: wish.branch_slot,
-          isRead: wish.is_read,
-          createdAt: wish.created_at
-        }))
-      }
+    const result = await db.call('create_wish', {
+      publicId: req.params.publicId,
+      bucketKey,
+      senderName: input.senderName,
+      content: input.content,
+      envelopeStyle: input.envelopeStyle
     });
+    if (result?.error) return respondRpcError(res, result.error);
+    return res.status(201).json({ ok: true, data: { wish: result.wish } });
   }));
 
-  app.get('/api/trees/:publicId/read', requireReader, asyncRoute(async (req, res) => {
-    const result = await pool.query(
-      'SELECT id, sender_name, content, envelope_style, branch_slot, is_read, created_at ' +
-      'FROM wishes WHERE tree_id = $1 AND status = \'active\' ORDER BY branch_slot',
-      [req.treeId]
-    );
-    return res.json({
-      ok: true,
-      data: {
-        wishes: result.rows.map((wish) => ({
-          id: wish.id,
-          senderName: wish.sender_name,
-          content: wish.content,
-          envelopeStyle: wish.envelope_style,
-          branchSlot: wish.branch_slot,
-          isRead: wish.is_read,
-          createdAt: wish.created_at
-        }))
-      }
+  app.get('/api/trees/:publicId/manage', asyncRoute(async (req, res) => {
+    const token = getBearerToken(req);
+    if (!token) return sendError(res, 401, 'MANAGER_AUTH_REQUIRED', '需要创建者管理凭证');
+
+    const result = await db.call('manage_tree', {
+      publicId: req.params.publicId,
+      tokenHash: hashOwnerToken(token)
     });
+    if (result?.error) return respondRpcError(res, result.error);
+    return res.json({ ok: true, data: result });
   }));
 
-  app.patch('/api/trees/:publicId/read/:wishId', requireReader, asyncRoute(async (req, res) => {
-    const result = await pool.query(
-      'UPDATE wishes SET is_read = TRUE WHERE id = $1 AND tree_id = $2 AND status = \'active\' RETURNING id',
-      [req.params.wishId, req.treeId]
-    );
-    if (!result.rowCount) return sendError(res, 404, 'WISH_NOT_FOUND', '没有找到这封信');
-    return res.json({ ok: true, data: { wishId: result.rows[0].id, isRead: true } });
+  app.get('/api/trees/:publicId/read', asyncRoute(async (req, res) => {
+    const token = getBearerToken(req);
+    if (!token) return sendError(res, 401, 'READER_AUTH_REQUIRED', '需要收件人阅读凭证');
+
+    const result = await db.call('read_tree', {
+      publicId: req.params.publicId,
+      tokenHash: hashOwnerToken(token)
+    });
+    if (result?.error) return respondRpcError(res, result.error);
+    return res.json({ ok: true, data: result });
   }));
 
-  app.delete('/api/trees/:publicId/wishes/:wishId', requireOwner, asyncRoute(async (req, res) => {
-    const result = await pool.query(
-      'UPDATE wishes SET status = \'deleted\' WHERE id = $1 AND tree_id = $2 AND status = \'active\' RETURNING id',
-      [req.params.wishId, req.treeId]
-    );
-    if (!result.rowCount) return sendError(res, 404, 'WISH_NOT_FOUND', '没有找到这封信');
-    return res.json({ ok: true, data: { wishId: result.rows[0].id, deleted: true } });
+  app.patch('/api/trees/:publicId/read/:wishId', asyncRoute(async (req, res) => {
+    const token = getBearerToken(req);
+    if (!token) return sendError(res, 401, 'READER_AUTH_REQUIRED', '需要收件人阅读凭证');
+
+    const result = await db.call('mark_read', {
+      publicId: req.params.publicId,
+      wishId: req.params.wishId,
+      tokenHash: hashOwnerToken(token)
+    });
+    if (result?.error) return respondRpcError(res, result.error);
+    return res.json({ ok: true, data: result });
   }));
 
-  app.patch('/api/trees/:publicId/settings', requireOwner, asyncRoute(async (req, res) => {
+  app.delete('/api/trees/:publicId/wishes/:wishId', asyncRoute(async (req, res) => {
+    const token = getBearerToken(req);
+    if (!token) return sendError(res, 401, 'MANAGER_AUTH_REQUIRED', '需要创建者管理凭证');
+
+    const result = await db.call('delete_wish', {
+      publicId: req.params.publicId,
+      wishId: req.params.wishId,
+      tokenHash: hashOwnerToken(token)
+    });
+    if (result?.error) return respondRpcError(res, result.error);
+    return res.json({ ok: true, data: result });
+  }));
+
+  app.patch('/api/trees/:publicId/settings', asyncRoute(async (req, res) => {
+    const token = getBearerToken(req);
+    if (!token) return sendError(res, 401, 'MANAGER_AUTH_REQUIRED', '需要创建者管理凭证');
+
     const input = validateTreeSettings(req.body);
-    const result = await pool.query(
-      'UPDATE trees SET accepting_wishes = $1, updated_at = NOW() WHERE id = $2 RETURNING accepting_wishes',
-      [input.acceptingWishes, req.treeId]
-    );
-    return res.json({ ok: true, data: { acceptingWishes: result.rows[0].accepting_wishes } });
+    const result = await db.call('update_settings', {
+      publicId: req.params.publicId,
+      tokenHash: hashOwnerToken(token),
+      acceptingWishes: input.acceptingWishes
+    });
+    if (result?.error) return respondRpcError(res, result.error);
+    return res.json({ ok: true, data: result });
   }));
 
   app.use((req, res) => sendError(res, 404, 'NOT_FOUND', '接口不存在'));
