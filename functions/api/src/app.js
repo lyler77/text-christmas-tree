@@ -2,7 +2,6 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import {
-  MAX_WISHES_PER_TREE,
   InputError,
   validateCreateTree,
   validateCreateWish,
