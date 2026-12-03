@@ -368,7 +368,7 @@ function closeEnvelope() {
   panel.hidden = true; backButton.hidden = true; intro.hidden = false;
   // Freeze the tree while smoothly dollying back to the exact overview pose.
   isClosing = true;
-  treeGroup.rotation.y = 0;
+  // Keep the tree's current rotation; snapping it to zero here would look like a second camera cut.
   cameraTween = null;
   controls.enabled = false;
   animateCamera(new THREE.Vector3(8.6,5.1,12.8), new THREE.Vector3(0,3.1,0), 1100, true);
@@ -456,6 +456,14 @@ function render() {
   });
   star.rotation.y = elapsed * 0.24;
   baubles.forEach((b, i) => { b.rotation.y = Math.sin(elapsed * 0.5 + i) * 0.08; });
+  garlandLights.forEach((light, i) => {
+    light.intensity = 1.7 + (Math.sin(elapsed * 2.1 + i * 1.73) + 1) * 0.65;
+  });
+  bulbSprites.forEach((sprite, i) => {
+    const pulse = 0.88 + Math.sin(elapsed * 2.0 + i * 0.61) * 0.12;
+    sprite.scale.setScalar(0.46 * pulse);
+    sprite.material.opacity = 0.58 + pulse * 0.16;
+  });
   if (cameraTween) {
     const t = Math.min(1, (performance.now() - cameraTween.start) / cameraTween.duration);
     const eased = t * t * (3 - 2 * t);
