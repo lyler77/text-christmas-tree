@@ -207,7 +207,7 @@ const garlandPoints = [];
 for (let i = 0; i <= 260; i++) {
   const t = i / 260;
   const y = 1.55 + t * 5.45;
-  const radius = 2.78 * (1 - t * 0.91);
+  const radius = 3.00 * (1 - t * 0.91);
   const a = t * Math.PI * 2 * 5.4;
   garlandPoints.push(new THREE.Vector3(Math.cos(a) * radius, y, Math.sin(a) * radius));
 }
@@ -258,7 +258,7 @@ for (let i = 0; i < 110; i += 2) {
 for (let i = 0; i < 260; i++) {
   const t = (i + 0.35) / 260;
   const y = 1.58 + t * 5.38;
-  const radius = 2.84 * (1 - t * 0.91);
+  const radius = 3.06 * (1 - t * 0.91);
   const angle = t * Math.PI * 2 * 5.4 + (i % 2 ? 0.10 : -0.10);
   const p = new THREE.Vector3(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
   const tiny = new THREE.Mesh(tinyBulbGeo, tinyBulbMaterials[i % tinyBulbMaterials.length]);
@@ -389,9 +389,9 @@ const squareScenery = new THREE.Group();
 const squareMat = new THREE.MeshStandardMaterial({ color:0x46515a,roughness:0.9 });
 for (let i=0;i<8;i++) {
   const x=-12+i*3.4;
-  const pillar=new THREE.Mesh(new THREE.CylinderGeometry(0.10,0.13,3.0,8),squareMat); pillar.position.set(x,1.5,-8.5); squareScenery.add(pillar);
+  const pillar=new THREE.Mesh(new THREE.CylinderGeometry(0.10,0.13,3.0,8),squareMat); pillar.position.set(x,1.5,-14.5); squareScenery.add(pillar);
   const orb=new THREE.Mesh(new THREE.SphereGeometry(0.22,12,10),new THREE.MeshBasicMaterial({color:i%2?0xffd18a:0xc4e5ff}));
-  orb.position.set(x,3.12,-8.5); squareScenery.add(orb);
+  orb.position.set(x,3.12,-14.5); squareScenery.add(orb);
   const lamp=new THREE.PointLight(i%2?0xffc16d:0x9bcfff,8,5,2); lamp.position.copy(orb.position); squareScenery.add(lamp);
 }
 scene.add(squareScenery); squareScenery.visible=false;
@@ -481,6 +481,12 @@ let overviewCameraTarget = controls.target.clone();
 let overviewTreeRotation = treePivot.rotation.y;
 let overviewCameraVerticalShift = 0;
 let treeRotationSpeed = 0.12;
+const rotationControl = document.querySelector('#rotation-speed');
+const rotationValue = document.querySelector('#rotation-value');
+rotationControl.addEventListener('input', () => {
+  treeRotationSpeed = Number(rotationControl.value);
+  rotationValue.textContent = `${treeRotationSpeed.toFixed(2)}×`;
+});
 const panel = document.querySelector('#wish-panel');
 const title = document.querySelector('#wish-title');
 const message = document.querySelector('#wish-message');
@@ -626,6 +632,7 @@ function render() {
     item.flapPivot.rotation.x = Math.PI * 0.88 * p;
     item.letter.position.y = -0.18 + p * 0.78;
     item.letter.position.z = 0.105 + p * 0.035;
+    item.letter.scale.setScalar(1 + p * 0.14);
     item.letter.rotation.set(0, 0, 0);
     item.seal.visible = p < 0.12;
   });
