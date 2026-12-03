@@ -19,9 +19,20 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.25;
 mount.appendChild(renderer.domElement);
 
-const controls = new OrbitControls(camera, renderer.domElement);
+let controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 3.1, 0);
-controls.saveState();
+function configureControls(target) {
+  controls.dispose();
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.copy(target);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.055;
+  controls.minDistance = 7;
+  controls.maxDistance = 24;
+  controls.maxPolarAngle = Math.PI * 0.48;
+  controls.minPolarAngle = Math.PI * 0.12;
+  controls.update();
+}
 controls.enableDamping = true;
 controls.dampingFactor = 0.055;
 controls.minDistance = 7;
@@ -321,7 +332,7 @@ for (let i = 0; i < envelopeWishes.length; i++) {
   backing.castShadow = true; backing.receiveShadow = true; group.add(backing);
   // The letter sits inside the envelope, behind the folded front pocket.
   const letterMat = new THREE.MeshStandardMaterial({ map: makeLetterTexture(envelopeWishes[i][0], envelopeWishes[i][1]), roughness: 0.95, side: THREE.DoubleSide });
-  const letter = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.92), letterMat);
+  const letter = new THREE.Mesh(new THREE.PlaneGeometry(0.90, 1.125), letterMat);
   // Keep the paper completely hidden until the envelope is actually opened.
   letter.position.set(0, -0.18, 0.105);
   letter.visible = false;
@@ -341,6 +352,8 @@ for (let i = 0; i < envelopeWishes.length; i++) {
 
 let selected = null;
 let isClosing = false;
+let overviewCameraPosition = camera.position.clone();
+let overviewCameraTarget = controls.target.clone();
 const panel = document.querySelector('#wish-panel');
 const title = document.querySelector('#wish-title');
 const message = document.querySelector('#wish-message');
@@ -352,13 +365,15 @@ function selectEnvelope(item) {
   const data = envelopeWishes[item.index];
   title.textContent = data[0]; message.textContent = data[1];
   panel.hidden = false; backButton.hidden = true; intro.hidden = true;
+  overviewCameraPosition.copy(camera.position);
+  overviewCameraTarget.copy(controls.target);
   controls.enabled = false; isClosing = false; item.opened = true;
   item.letter.visible = true;
   const world = new THREE.Vector3(); item.group.getWorldPosition(world);
   const front = new THREE.Vector3(0, 0, 1).applyQuaternion(item.group.getWorldQuaternion(new THREE.Quaternion())).normalize();
   const viewTarget = world.clone().add(new THREE.Vector3(0, 0.52, 0));
   // A single continuous dolly-in: leave enough margin around the whole sheet.
-  animateCamera(viewTarget.clone().add(front.multiplyScalar(1.62)), viewTarget, 1250, true);
+  animateCamera(viewTarget.clone().add(front.multiplyScalar(1.78)), viewTarget, 1250, true);
 }
 function closeEnvelope() {
   if (!selected) return;
@@ -371,7 +386,7 @@ function closeEnvelope() {
   // Keep the tree's current rotation; snapping it to zero here would look like a second camera cut.
   cameraTween = null;
   controls.enabled = false;
-  animateCamera(new THREE.Vector3(8.6,5.1,12.8), new THREE.Vector3(0,3.1,0), 1100, true);
+  animateCamera(overviewCameraPosition.clone(), overviewCameraTarget.clone(), 1250, true);
 }
 backButton.addEventListener('click', closeEnvelope);
 function hitEnvelope(event, item = null) {
@@ -473,6 +488,10 @@ function render() {
       const enableControls = cameraTween.enableControlsOnComplete;
       cameraTween = null;
       if (enableControls) {
+        // Recreate OrbitControls from the completed camera pose. This discards stale
+        // spherical/pan deltas that otherwise cause a visible snap on the next frame.
+        const settledTarget = controls.target.clone();
+        configureControls(settledTarget);
         if (isClosing) isClosing = false;
         controls.enabled = true;
       }
