@@ -262,7 +262,7 @@ for (let i = 0; i < envelopeWishes.length; i++) {
   const angle = i * 2.18 + 0.35;
   const group = new THREE.Group();
   group.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
-  group.rotation.y = angle + Math.PI;
+  group.rotation.y = Math.PI / 2 - angle;
   const color = new THREE.MeshStandardMaterial({ color: envelopeColors[i], roughness: 0.68, metalness: 0.04, side: THREE.DoubleSide });
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.66, 0.075), color);
   body.castShadow = true; body.receiveShadow = true; group.add(body);
@@ -280,7 +280,7 @@ for (let i = 0; i < envelopeWishes.length; i++) {
     roughness: 0.95, side: THREE.DoubleSide
   });
   const letter = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.9), letterMat);
-  letter.position.set(0, -0.02, 0.105); group.add(letter);
+  letter.position.set(0, -0.58, 0.03); group.add(letter);
   // Small wax seal gives each envelope a tactile focal point.
   const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.035, 24), new THREE.MeshStandardMaterial({ color: 0x8d302d, roughness: 0.52 }));
   seal.rotation.x = Math.PI / 2; seal.position.set(0, 0.02, 0.105); group.add(seal);
@@ -400,8 +400,8 @@ function render() {
     item.openProgress += (target - item.openProgress) * 0.10;
     const p = item.openProgress;
     item.flapPivot.rotation.x = -Math.PI * 0.92 * p;
-    item.letter.position.y = -0.02 + p * 0.56;
-    item.letter.position.z = 0.105 + p * 0.10;
+    item.letter.position.y = -0.58 + p * 0.78;
+    item.letter.position.z = 0.03 + p * 0.12;
     item.letter.rotation.x = -p * 0.08;
     item.seal.visible = p < 0.12;
   });
