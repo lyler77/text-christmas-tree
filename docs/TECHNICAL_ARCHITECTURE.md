@@ -23,7 +23,7 @@
 
 ### 云服务候选：腾讯云 CloudBase
 
-CloudBase 当前提供云函数、数据库、身份认证、静态托管等后端能力；官方文档说明云函数可由 HTTP 请求触发并按实际使用量计费，空闲时零费用。新建环境目前默认 PostgreSQL，并提供 Web/Node.js SDK 与服务端 HTTP API 接入方式。
+CloudBase 当前提供云函数和 PostgreSQL。首版后端采用 HTTP 云函数 + PostgreSQL 原生连接（Node.js `pg` 驱动），数据库连接信息通过函数环境变量注入；HTTP 云函数监听 9000 端口。这样不需要把管理员密钥或数据库连接信息放到浏览器。
 
 首轮优先验证 CloudBase 的原因：
 - 可以避免自行维护常驻服务器。
@@ -40,6 +40,8 @@ CloudBase 当前提供云函数、数据库、身份认证、静态托管等后�
 官方参考：
 - CloudBase 产品能力：https://cloud.tencent.com/document/product/876/18431
 - 云函数：https://cloud.tencent.com/document/product/876/46899
+- HTTP 云函数编写与 9000 端口：https://docs.cloudbase.net/cloud-function/develop/how-to-writing-functions-code
+- PostgreSQL 连接方式：https://docs.cloudbase.net/database/postgresql/connecting-to-postgresql
 - CloudBase 新手指引与接入方式：https://cloud.tencent.com/document/product/876/56375
 - 资源点与计费说明：https://cloud.tencent.com/document/product/876/140498
 
@@ -55,12 +57,12 @@ CloudBase 当前提供云函数、数据库、身份认证、静态托管等后�
 
 ### API 负责
 - 创建树并生成公开 ID、管理凭证。
-- 校验公开 ID 和管理凭证。
+- 校验公开 ID、创建者管理凭证和收件人阅读凭证。
 - 返回公开树信息与信封摘要，不返回信件正文。
 - 接收访客祝福并校验树是否开放收信。
-- 只向通过主人鉴权的请求返回信件正文。
-- 管理信件：标记已读、删除。
-- 管理树：关闭/重新开放收信。
+- 只向通过阅读凭证鉴权的请求返回信件正文。
+- 创建者管理接口只返回信件摘要，允许删除信件、关闭/重新开放收信。
+- 阅读者接口返回信件正文并标记已读。
 - 限流、内容长度校验、错误响应和日志记录。
 
 ### 数据库负责
@@ -86,30 +88,37 @@ CloudBase 当前提供云函数、数据库、身份认证、静态托管等后�
 
 | 方法 | 路径 | 用途 |
 |---|---|---|
-| POST | `/api/trees` | 创建树，返回公开链接和一次性管理凭证 |
+| POST | `/api/trees` | 创建树，返回公开 ID、创建者管理凭证和阅读凭证 |
 | GET | `/api/trees/:publicId` | 获取公开树信息、信封摘要和数量 |
 | POST | `/api/trees/:publicId/wishes` | 访客提交祝福 |
 
-### 主人管理接口
+### 创建者管理接口
 
 | 方法 | 路径 | 用途 |
 |---|---|---|
-| GET | `/api/trees/:publicId/manage` | 获取主人视角的信件列表与正文 |
-| PATCH | `/api/trees/:publicId/wishes/:wishId/read` | 标记信件已读 |
+| GET | `/api/trees/:publicId/manage` | 获取创建者可见的信件摘要，不返回正文 |
 | DELETE | `/api/trees/:publicId/wishes/:wishId` | 删除信件 |
 | PATCH | `/api/trees/:publicId/settings` | 修改收信开关等设置 |
 
-管理接口通过 `Authorization: Bearer <owner-token>` 鉴权。创建树时只返回一次明文 owner token，数据库只保存其哈希。
+### 收件人阅读接口
+
+| 方法 | 路径 | 用途 |
+|---|---|---|
+| GET | `/api/trees/:publicId/read` | 获取当前阅读者有权查看的信件正文 |
+| PATCH | `/api/trees/:publicId/read/:wishId` | 标记信件已读 |
+
+创建者管理接口使用 `Authorization: Bearer <manager-token>`；阅读接口使用 `Authorization: Bearer <reader-token>`。收集型两种凭证对应同一主体；赠送型分别发给组织者和收件人。数据库只保存凭证哈希。
 
 ## 5. 管理链接安全设计
 
 - `public_id` 只用于公开访问，不授予管理权限。
-- 创建树时生成高熵随机 `owner_token`，只向创建者展示一次。
-- 服务端存储 `owner_token_hash`，不保存明文。
-- 管理链接使用 URL fragment 携带凭证（例如 `/tree/:publicId/manage#<token>`），避免凭证进入 HTTP 请求路径、Referer 和常规服务端访问日志。
-- 前端首次读取 fragment 后应尽快清理地址栏，并将 token 放入当前管理会话；不得写入公开树数据。
-- 不提供“通过公开链接猜测管理凭证”的接口。
-- 管理凭证遗失时，首版不支持找回；创建流程必须提示用户妥善保存管理链接。
+- 创建树时生成高熵随机管理凭证和阅读凭证，只向创建者展示一次。
+- 收集型的阅读凭证与管理凭证属于同一主体；赠送型为收件人生成独立阅读凭证。
+- 服务端分别存储 `owner_token_hash` 与 `reader_token_hash`，不保存明文。
+- 管理链接与阅读链接都使用 URL fragment 携带凭证，避免凭证进入 HTTP 请求路径、Referer 和常规服务端访问日志。
+- 前端首次读取 fragment 后应尽快清理地址栏，并将 token 放入当前会话；不得写入公开树数据。
+- 公开链接不授予管理或阅读权限。
+- 凭证遗失时，首版不支持找回；创建流程必须提示用户妥善保存对应链接。
 
 ## 6. 数据库初步结构
 
@@ -120,7 +129,8 @@ CloudBase 当前提供云函数、数据库、身份认证、静态托管等后�
 - `mode` TEXT CHECK IN ('collect', 'gift')
 - `recipient_name` VARCHAR(40) NULL
 - `theme` TEXT NOT NULL
-- `owner_token_hash` TEXT NOT NULL
+- `owner_token_hash` TEXT NOT NULL（创建者管理凭证哈希）
+- `reader_token_hash` TEXT NOT NULL（收件人阅读凭证哈希）
 - `accepting_wishes` BOOLEAN NOT NULL DEFAULT TRUE
 - `reveal_at` TIMESTAMPTZ NULL
 - `created_at` TIMESTAMPTZ NOT NULL
