@@ -333,7 +333,7 @@ for (let i = 0; i < envelopeWishes.length; i++) {
   backing.castShadow = true; backing.receiveShadow = true; group.add(backing);
   // The letter sits inside the envelope, behind the folded front pocket.
   const letterMat = new THREE.MeshStandardMaterial({ map: makeLetterTexture(envelopeWishes[i][0], envelopeWishes[i][1]), roughness: 0.95, side: THREE.DoubleSide });
-  const letter = new THREE.Mesh(new THREE.PlaneGeometry(0.90, 1.125), letterMat);
+  const letter = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 1.40), letterMat);
   // Keep the paper completely hidden until the envelope is actually opened.
   letter.position.set(0, -0.18, 0.105);
   letter.visible = false;
@@ -355,6 +355,7 @@ let selected = null;
 let isClosing = false;
 let overviewCameraPosition = camera.position.clone();
 let overviewCameraTarget = controls.target.clone();
+let overviewTreeRotation = treeGroup.rotation.y;
 const panel = document.querySelector('#wish-panel');
 const title = document.querySelector('#wish-title');
 const message = document.querySelector('#wish-message');
@@ -368,13 +369,24 @@ function selectEnvelope(item) {
   panel.hidden = false; backButton.hidden = true; intro.hidden = true;
   overviewCameraPosition.copy(camera.position);
   overviewCameraTarget.copy(controls.target);
-  controls.enabled = false; isClosing = false; item.opened = true;
+  overviewTreeRotation = treeGroup.rotation.y;
+  controls.enabled = false;
+  isClosing = false;
+  item.opened = true;
   item.letter.visible = true;
-  const world = new THREE.Vector3(); item.group.getWorldPosition(world);
-  const front = new THREE.Vector3(0, 0, 1).applyQuaternion(item.group.getWorldQuaternion(new THREE.Quaternion())).normalize();
-  const viewTarget = world.clone().add(new THREE.Vector3(0, 0.52, 0));
-  // A single continuous dolly-in: leave enough margin around the whole sheet.
-  animateCamera(viewTarget.clone().add(front.multiplyScalar(1.78)), viewTarget, 1250, true);
+
+  // Turn the whole tree in place until this envelope faces the camera.
+  const envelopeAngle = Math.atan2(item.group.position.z, item.group.position.x);
+  const cameraAngle = Math.atan2(camera.position.z, camera.position.x);
+  const targetRotation = envelopeAngle - cameraAngle;
+  const rotationDelta = Math.atan2(
+    Math.sin(targetRotation - treeGroup.rotation.y),
+    Math.cos(targetRotation - treeGroup.rotation.y)
+  );
+  const targetPosition = overviewCameraTarget.clone().add(
+    overviewCameraPosition.clone().sub(overviewCameraTarget).multiplyScalar(0.68)
+  );
+  animateScene(targetPosition, overviewCameraTarget.clone(), treeGroup.rotation.y + rotationDelta, 1250);
 }
 function closeEnvelope() {
   if (!selected) return;
@@ -382,12 +394,14 @@ function closeEnvelope() {
   selected.letter.visible = false;
   selected = null;
   panel.hidden = true; backButton.hidden = true; intro.hidden = false;
-  // Freeze the tree while smoothly dollying back to the exact overview pose.
+  // Reverse the same two movements together: zoom out and restore the original tree heading.
   isClosing = true;
-  // Keep the tree's current rotation; snapping it to zero here would look like a second camera cut.
-  cameraTween = null;
   controls.enabled = false;
-  animateCamera(overviewCameraPosition.clone(), overviewCameraTarget.clone(), 1250, true);
+  const rotationDelta = Math.atan2(
+    Math.sin(overviewTreeRotation - treeGroup.rotation.y),
+    Math.cos(overviewTreeRotation - treeGroup.rotation.y)
+  );
+  animateScene(overviewCameraPosition.clone(), overviewCameraTarget.clone(), treeGroup.rotation.y + rotationDelta, 1250);
 }
 backButton.addEventListener('click', closeEnvelope);
 function hitEnvelope(event, item = null) {
@@ -424,8 +438,17 @@ document.addEventListener('pointerdown', (event) => {
 });
 
 let cameraTween = null;
-function animateCamera(position, target, duration, enableControlsOnComplete = false) {
-  cameraTween = { start: performance.now(), duration, from: camera.position.clone(), to: position, fromTarget: controls.target.clone(), toTarget: target, enableControlsOnComplete };
+function animateScene(position, target, treeRotation, duration) {
+  cameraTween = {
+    start: performance.now(),
+    duration,
+    from: camera.position.clone(),
+    to: position,
+    fromTarget: controls.target.clone(),
+    toTarget: target,
+    fromTreeRotation: treeGroup.rotation.y,
+    toTreeRotation: treeRotation
+  };
 }
 
 
@@ -485,17 +508,21 @@ function render() {
     const eased = t * t * (3 - 2 * t);
     camera.position.lerpVectors(cameraTween.from, cameraTween.to, eased);
     controls.target.lerpVectors(cameraTween.fromTarget, cameraTween.toTarget, eased);
+    treeGroup.rotation.y = THREE.MathUtils.lerp(
+      cameraTween.fromTreeRotation,
+      cameraTween.toTreeRotation,
+      eased
+    );
     if (t >= 1) {
-      const enableControls = cameraTween.enableControlsOnComplete;
+      camera.position.copy(cameraTween.to);
+      controls.target.copy(cameraTween.toTarget);
+      treeGroup.rotation.y = cameraTween.toTreeRotation;
       cameraTween = null;
-      if (enableControls) {
-        // Recreate OrbitControls from the completed camera pose. This discards stale
-        // spherical/pan deltas that otherwise cause a visible snap on the next frame.
-        const settledTarget = controls.target.clone();
-        configureControls(settledTarget);
-        if (isClosing) isClosing = false;
-        controls.enabled = true;
-      }
+      // Recreate controls at the exact settled pose so no old drag/zoom delta can shift it.
+      const settledTarget = controls.target.clone();
+      configureControls(settledTarget);
+      if (isClosing) isClosing = false;
+      controls.enabled = true;
     }
   }
   // Do not let OrbitControls apply leftover pinch/drag deltas while the scripted camera move is running.
