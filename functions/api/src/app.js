@@ -73,18 +73,36 @@ export function createApp({ pool, allowedOrigins = [], rateLimitSecret }) {
 
     const input = validateCreateTree(req.body);
     const ownerToken = createOwnerToken();
+    // In collect mode the creator is also the reader. Gift trees use a separate
+    // read-only token for the recipient so the organizer cannot spoil the surprise.
+    const readerToken = input.mode === 'collect' ? ownerToken : createOwnerToken();
     const ownerTokenHash = hashOwnerToken(ownerToken);
+    const readerTokenHash = hashOwnerToken(readerToken);
     const publicId = createPublicId();
     const result = await pool.query(
-      'INSERT INTO trees (public_id, title, mode, recipient_name, theme, owner_token_hash) ' +
-      'VALUES ($1, $2, $3, $4, $5, $6) ' +
+      'INSERT INTO trees (public_id, title, mode, recipient_name, theme, owner_token_hash, reader_token_hash) ' +
+      'VALUES ($1, $2, $3, $4, $5, $6, $7) ' +
       'RETURNING id, public_id, title, mode, recipient_name, theme, accepting_wishes, created_at',
-      [publicId, input.title, input.mode, input.recipientName, input.theme, ownerTokenHash]
+      [publicId, input.title, input.mode, input.recipientName, input.theme, ownerTokenHash, readerTokenHash]
     );
+    const tree = result.rows[0];
 
     return res.status(201).json({
       ok: true,
-      data: { tree: result.rows[0], ownerToken }
+      data: {
+        tree: {
+          id: tree.id,
+          publicId: tree.public_id,
+          title: tree.title,
+          mode: tree.mode,
+          recipientName: tree.recipient_name,
+          theme: tree.theme,
+          acceptingWishes: tree.accepting_wishes,
+          createdAt: tree.created_at
+        },
+        ownerToken,
+        readerToken
+      }
     });
   }));
 
@@ -186,15 +204,29 @@ export function createApp({ pool, allowedOrigins = [], rateLimitSecret }) {
 
   const requireOwner = asyncRoute(async (req, res, next) => {
     const match = req.get('authorization')?.match(/^Bearer\\s+(.+)$/i);
-    if (!match) return sendError(res, 401, 'OWNER_AUTH_REQUIRED', '需要树主人管理凭证');
-
+    if (!match) return sendError(res, 401, 'MANAGER_AUTH_REQUIRED', '需要创建者管理凭证');
     const result = await pool.query(
       'SELECT id, owner_token_hash FROM trees WHERE public_id = $1',
       [req.params.publicId]
     );
     if (!result.rowCount) return sendError(res, 404, 'TREE_NOT_FOUND', '没有找到这棵圣诞树');
     if (!verifyOwnerToken(match[1], result.rows[0].owner_token_hash)) {
-      return sendError(res, 403, 'OWNER_AUTH_FAILED', '管理凭证无效');
+      return sendError(res, 403, 'MANAGER_AUTH_FAILED', '管理凭证无效');
+    }
+    req.treeId = result.rows[0].id;
+    next();
+  });
+
+  const requireReader = asyncRoute(async (req, res, next) => {
+    const match = req.get('authorization')?.match(/^Bearer\\s+(.+)$/i);
+    if (!match) return sendError(res, 401, 'READER_AUTH_REQUIRED', '需要收件人阅读凭证');
+    const result = await pool.query(
+      'SELECT id, reader_token_hash FROM trees WHERE public_id = $1',
+      [req.params.publicId]
+    );
+    if (!result.rowCount) return sendError(res, 404, 'TREE_NOT_FOUND', '没有找到这棵圣诞树');
+    if (!verifyOwnerToken(match[1], result.rows[0].reader_token_hash)) {
+      return sendError(res, 403, 'READER_AUTH_FAILED', '阅读凭证无效');
     }
     req.treeId = result.rows[0].id;
     next();
@@ -208,7 +240,7 @@ export function createApp({ pool, allowedOrigins = [], rateLimitSecret }) {
         [req.treeId]
       ),
       pool.query(
-        'SELECT id, sender_name, content, envelope_style, branch_slot, is_read, created_at ' +
+        'SELECT id, sender_name, envelope_style, branch_slot, is_read, created_at ' +
         'FROM wishes WHERE tree_id = $1 AND status = \'active\' ORDER BY created_at DESC',
         [req.treeId]
       )
@@ -230,6 +262,27 @@ export function createApp({ pool, allowedOrigins = [], rateLimitSecret }) {
         wishes: results[1].rows.map((wish) => ({
           id: wish.id,
           senderName: wish.sender_name,
+          envelopeStyle: wish.envelope_style,
+          branchSlot: wish.branch_slot,
+          isRead: wish.is_read,
+          createdAt: wish.created_at
+        }))
+      }
+    });
+  }));
+
+  app.get('/api/trees/:publicId/read', requireReader, asyncRoute(async (req, res) => {
+    const result = await pool.query(
+      'SELECT id, sender_name, content, envelope_style, branch_slot, is_read, created_at ' +
+      'FROM wishes WHERE tree_id = $1 AND status = \'active\' ORDER BY branch_slot',
+      [req.treeId]
+    );
+    return res.json({
+      ok: true,
+      data: {
+        wishes: result.rows.map((wish) => ({
+          id: wish.id,
+          senderName: wish.sender_name,
           content: wish.content,
           envelopeStyle: wish.envelope_style,
           branchSlot: wish.branch_slot,
@@ -240,7 +293,7 @@ export function createApp({ pool, allowedOrigins = [], rateLimitSecret }) {
     });
   }));
 
-  app.patch('/api/trees/:publicId/wishes/:wishId/read', requireOwner, asyncRoute(async (req, res) => {
+  app.patch('/api/trees/:publicId/read/:wishId', requireReader, asyncRoute(async (req, res) => {
     const result = await pool.query(
       'UPDATE wishes SET is_read = TRUE WHERE id = $1 AND tree_id = $2 AND status = \'active\' RETURNING id',
       [req.params.wishId, req.treeId]
