@@ -219,21 +219,26 @@ const ornamentAnchors = branchTipAnchors.filter((anchor, index) => index % 5 ===
 for (let i = 0; i < Math.min(58, ornamentAnchors.length); i++) {
   const anchor = ornamentAnchors[i];
   const mesh = new THREE.Mesh(baubleGeo, [gold, ruby, pearl][i % 3]);
-  mesh.position.copy(anchor.position).add(anchor.radial.clone().multiplyScalar(0.055));
+  mesh.position.copy(anchor.position).add(anchor.radial.clone().multiplyScalar(0.30));
   mesh.castShadow = true;
   treeGroup.add(mesh);
   baubles.push(mesh);
 }
 
-// A continuous warm light garland winds around the tree.
+// The garland follows the outer secondary-branch tips instead of an imaginary cone.
 const garlandPoints = [];
-for (let i = 0; i <= 260; i++) {
-  const t = i / 260;
-  const y = 1.55 + t * 5.45;
-  const radius = 3.00 * (1 - t * 0.91);
-  const a = t * Math.PI * 2 * 5.4;
-  garlandPoints.push(new THREE.Vector3(Math.cos(a) * radius, y, Math.sin(a) * radius));
+for (let tier = 0; tier < 9; tier++) {
+  const tierAnchors = branchTipAnchors
+    .filter(anchor => anchor.tier === tier)
+    .sort((a, b) => a.angle - b.angle);
+  tierAnchors.forEach((anchor, index) => {
+    if (index % 5 === 0) {
+      garlandPoints.push(anchor.position.clone().add(anchor.radial.clone().multiplyScalar(0.24)));
+    }
+  });
 }
+garlandPoints.sort((a, b) => a.y - b.y);
+
 const garland = new THREE.Mesh(
   new THREE.TubeGeometry(new THREE.CatmullRomCurve3(garlandPoints), 420, 0.025, 5, false),
   new THREE.MeshStandardMaterial({ color: 0xd6a85f, emissive: 0x8a4d16, emissiveIntensity: 0.7, metalness: 0.55 })
@@ -255,6 +260,8 @@ glowCtx.fillStyle = glowGradient; glowCtx.fillRect(0, 0, 128, 128);
 const glowTexture = new THREE.CanvasTexture(glowCanvas);
 const glowMaterial = new THREE.SpriteMaterial({ map: glowTexture, color: 0xffd28a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.86 });
 const bulbSprites = [];
+const bulbMeshes = [];
+const tinyBulbs = [];
 const garlandLights = [];
 const twinkleStars = [];
 const tinyBulbGeo = new THREE.SphereGeometry(0.027, 8, 8);
@@ -266,10 +273,11 @@ const tinyBulbMaterials = [
 const miniStarGeo = new THREE.OctahedronGeometry(0.052, 0);
 for (let i = 0; i < 110; i += 2) {
   const anchor = branchTipAnchors[(i * 7) % branchTipAnchors.length];
-  const p = anchor.position.clone().add(anchor.radial.clone().multiplyScalar(0.075));
-  const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+  const p = anchor.position.clone().add(anchor.radial.clone().multiplyScalar(0.30));
+  const bulb = new THREE.Mesh(bulbGeo, bulbMat.clone());
+  bulb.userData.twinklePhase = i * 0.73;
   bulb.position.copy(p);
-  treeGroup.add(bulb);
+  treeGroup.add(bulb); bulbMeshes.push(bulb);
   const halo = new THREE.Sprite(glowMaterial.clone());
   halo.position.copy(p); halo.scale.set(0.58, 0.58, 1);
   treeGroup.add(halo); bulbSprites.push(halo);
@@ -285,16 +293,17 @@ for (let i = 0; i < 260; i++) {
   const radius = 3.06 * (1 - t * 0.91);
   const angle = t * Math.PI * 2 * 5.4 + (i % 2 ? 0.10 : -0.10);
   const anchor = branchTipAnchors[(i * 13 + 5) % branchTipAnchors.length];
-  const p = anchor.position.clone().add(anchor.radial.clone().multiplyScalar(0.10));
-  const tiny = new THREE.Mesh(tinyBulbGeo, tinyBulbMaterials[i % tinyBulbMaterials.length]);
+  const p = anchor.position.clone().add(anchor.radial.clone().multiplyScalar(0.28));
+  const tiny = new THREE.Mesh(tinyBulbGeo, tinyBulbMaterials[i % tinyBulbMaterials.length].clone());
   tiny.position.copy(p);
-  treeGroup.add(tiny);
+  tiny.userData.twinklePhase = i * 0.41;
+  treeGroup.add(tiny); tinyBulbs.push(tiny);
   if (i % 4 === 0) {
     const sparkle = new THREE.Mesh(miniStarGeo, new THREE.MeshBasicMaterial({
       color: i % 8 === 0 ? 0xffe6a8 : 0xc8e4ff,
       transparent: true, opacity: 0.88
     }));
-    sparkle.position.copy(p).multiplyScalar(1.012);
+    sparkle.position.copy(p).add(anchor.radial.clone().multiplyScalar(0.035));
     sparkle.scale.set(1, 1.35, 0.7);
     treeGroup.add(sparkle);
     twinkleStars.push({ mesh: sparkle, phase: i * 0.37 });
@@ -421,6 +430,55 @@ for (let i=0;i<8;i++) {
 }
 scene.add(squareScenery); squareScenery.visible=false;
 
+// Theme-specific background layers stay well behind or to the sides of the hero tree.
+const forestDetails = new THREE.Group();
+for (let i = 0; i < 18; i++) {
+  const x = -16 + i * 1.9;
+  const y = 5.8 + seeded(i + 1500) * 2.8;
+  const starGlow = new THREE.Mesh(
+    new THREE.SphereGeometry(0.035 + seeded(i + 1510) * 0.025, 8, 8),
+    new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? 0xffd28a : 0xb7d8ed })
+  );
+  starGlow.position.set(x, y, -18 - seeded(i + 1520) * 2);
+  forestDetails.add(starGlow);
+}
+scene.add(forestDetails);
+
+const cabinDetails = new THREE.Group();
+for (let i = 0; i < 3; i++) {
+  const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.8, 8), new THREE.MeshStandardMaterial({ color: 0x684a35, roughness: 1 }));
+  stack.rotation.z = Math.PI / 2; stack.position.set(-10.2 + i * 0.25, 0.18 + i * 0.16, -7.2 - i * 0.18); cabinDetails.add(stack);
+}
+for (let i = 0; i < 9; i++) {
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffc46d : 0xffe6b0 }));
+  bulb.position.set(-10 + i * 0.62, 3.7 + Math.sin(i / 8 * Math.PI) * 0.7, -8.2);
+  cabinDetails.add(bulb);
+}
+const cabinString = new THREE.Mesh(new THREE.TubeGeometry(
+  new THREE.CatmullRomCurve3(Array.from({length: 9}, (_, i) => new THREE.Vector3(-10 + i * 0.62, 3.9 + Math.sin(i / 8 * Math.PI) * 0.7, -8.2))),
+  48, 0.018, 5, false
+), new THREE.MeshStandardMaterial({ color: 0x8b6b45, roughness: 0.8 }));
+cabinDetails.add(cabinString);
+scene.add(cabinDetails); cabinDetails.visible = false;
+
+const marketScenery = new THREE.Group();
+for (const x of [-10.5, 10.5]) {
+  const stall = new THREE.Group();
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.1, 1.5), new THREE.MeshStandardMaterial({ color: 0x574239, roughness: 0.95 }));
+  counter.position.y = 0.58; stall.add(counter);
+  const canopy = new THREE.Mesh(new THREE.ConeGeometry(1.9, 1.0, 4), new THREE.MeshStandardMaterial({ color: x < 0 ? 0x8e3d36 : 0x31584d, roughness: 0.9 }));
+  canopy.position.y = 1.7; canopy.rotation.y = Math.PI / 4; stall.add(canopy);
+  const awning = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.12, 1.55), new THREE.MeshStandardMaterial({ color: 0xd4b77d, roughness: 0.8 }));
+  awning.position.y = 1.15; stall.add(awning);
+  stall.position.set(x, 0, -12.5); marketScenery.add(stall);
+}
+for (let i = 0; i < 11; i++) {
+  const pennant = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.42, 3), new THREE.MeshStandardMaterial({ color: i % 2 ? 0xa64b42 : 0xd5b477, roughness: 0.9 }));
+  pennant.position.set(-8 + i * 1.6, 4.8 - Math.sin(i / 10 * Math.PI) * 0.5, -15.5);
+  pennant.rotation.z = Math.PI; marketScenery.add(pennant);
+}
+scene.add(marketScenery); marketScenery.visible = false;
+
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 
@@ -455,26 +513,38 @@ function makeFold(points, material, z) {
   const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), material);
   mesh.position.z = z; mesh.material.side = THREE.DoubleSide; return mesh;
 }
+// Spread letters across the camera-facing half of the crown and attach each one to an outer twig tip.
+const initialViewAngle = Math.atan2(camera.position.z, camera.position.x);
+const envelopeTierTargets = [1, 2.5, 4, 5.5, 7];
+const envelopeAngleOffsets = [-0.92, -0.46, 0, 0.46, 0.92];
+const usedEnvelopeAnchors = new Set();
 for (let i = 0; i < envelopeWishes.length; i++) {
-  const targetTier = 1 + i * 1.45;
-  const candidates = branchTipAnchors.filter(anchor => Math.abs(anchor.tier - targetTier) < 1.1);
-  const anchor = candidates.length
-    ? candidates[(i * 7) % candidates.length]
-    : branchTipAnchors[Math.min(branchTipAnchors.length - 1, i * 18)];
+  const targetTier = envelopeTierTargets[i] ?? (1 + i * 1.2);
+  const targetAngle = initialViewAngle + (envelopeAngleOffsets[i] ?? 0);
+  const candidates = branchTipAnchors
+    .filter(anchor => anchor.tier > 0 && anchor.position.length() > 0.75)
+    .map(anchor => {
+      const angleDelta = Math.atan2(Math.sin(anchor.angle - targetAngle), Math.cos(anchor.angle - targetAngle));
+      return { anchor, score: Math.abs(anchor.tier - targetTier) * 0.9 + Math.abs(angleDelta) * 1.8 };
+    })
+    .filter(entry => !usedEnvelopeAnchors.has(entry.anchor))
+    .sort((a, b) => a.score - b.score);
+  const anchor = candidates[0]?.anchor ?? branchTipAnchors[(i * 19) % branchTipAnchors.length];
+  usedEnvelopeAnchors.add(anchor);
   const radial = anchor.radial.clone();
   const y = anchor.position.y - 0.16;
   // The envelope sits just beyond a real branch tip; its loop reaches inward over that branch.
   const group = new THREE.Group();
-  group.position.copy(anchor.position).add(radial.clone().multiplyScalar(0.18));
+  group.position.copy(anchor.position).add(radial.clone().multiplyScalar(0.48));
   group.position.y = y;
   group.rotation.y = Math.PI / 2 - anchor.angle;
   const cordCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-0.17, 0.31, 0.035),
-    new THREE.Vector3(-0.19, 0.48, -0.12),
-    new THREE.Vector3(-0.16, 0.68, -0.28),
-    new THREE.Vector3(0, 0.73, -0.34),
-    new THREE.Vector3(0.16, 0.68, -0.28),
-    new THREE.Vector3(0.19, 0.48, -0.12),
+    new THREE.Vector3(-0.19, 0.48, -0.30),
+    new THREE.Vector3(-0.16, 0.68, -0.42),
+    new THREE.Vector3(0, 0.73, -0.48),
+    new THREE.Vector3(0.16, 0.68, -0.42),
+    new THREE.Vector3(0.19, 0.48, -0.30),
     new THREE.Vector3(0.17, 0.31, 0.035)
   ]);
   const cord = new THREE.Mesh(new THREE.TubeGeometry(cordCurve, 18, 0.018, 6, false), new THREE.MeshStandardMaterial({ color: 0xd8bd82, metalness: 0.55, roughness: 0.35 }));
@@ -575,8 +645,23 @@ function hitEnvelope(event, item = null) {
   pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
   pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
-  const targets = item ? [item.group] : envelopeItems.map(entry => entry.group);
-  return raycaster.intersectObjects(targets, true);
+  treeGroup.updateMatrixWorld(true);
+  // Test against the complete tree, not just letter meshes: the first visible surface
+  // must belong to the envelope, otherwise branches/needles are occluding it.
+  const hits = raycaster.intersectObject(treeGroup, true);
+  const nearest = hits.find(hit => hit.object.visible && hit.object.material?.visible !== false);
+  if (!nearest) return [];
+  let owner = null;
+  let node = nearest.object;
+  while (node && node !== treeGroup) {
+    if (item ? node === item.group : envelopeItems.some(entry => entry.group === node)) {
+      owner = node;
+      break;
+    }
+    node = node.parent;
+  }
+  if (!owner) return [];
+  return [nearest];
 }
 renderer.domElement.addEventListener('pointerdown', (event) => {
   if (selected) {
@@ -586,9 +671,10 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
   }
   const hits = hitEnvelope(event);
   if (hits.length) {
+    let node = hits[0].object;
     const item = envelopeItems.find(entry => {
-      let node = hits[0].object;
-      while (node) { if (node === entry.group) return true; node = node.parent; }
+      let current = node;
+      while (current) { if (current === entry.group) return true; current = current.parent; }
       return false;
     });
     if (item) selectEnvelope(item);
@@ -623,16 +709,19 @@ function setEnvironment(name) {
   environmentButtons.forEach(button => button.classList.toggle('active', button.dataset.scene === name));
   if (name === 'forest') {
     scene.background.set('#172737'); scene.fog.color.set('#172737'); scene.fog.density = 0.035;
-    ground.material.color.set('#d9e1e4'); warm.intensity = 95; hutGroup.visible = true;
+    ground.material.color.set('#d9e1e4'); warm.intensity = 95; hutGroup.visible = false;
     distantScenery.visible = true; foregroundScenery.visible = true; squareScenery.visible = false;
+    cabinDetails.visible = false; marketScenery.visible = false; forestDetails.visible = true;
   } else if (name === 'cabin') {
     scene.background.set('#342a2b'); scene.fog.color.set('#342a2b'); scene.fog.density = 0.026;
     ground.material.color.set('#b9b1a3'); warm.intensity = 190; hutGroup.visible = true;
     distantScenery.visible = true; foregroundScenery.visible = true; squareScenery.visible = false;
+    cabinDetails.visible = true; marketScenery.visible = false; forestDetails.visible = false;
   } else {
     scene.background.set('#27313a'); scene.fog.color.set('#27313a'); scene.fog.density = 0.022;
     ground.material.color.set('#c7d0d1'); warm.intensity = 130; hutGroup.visible = false;
     distantScenery.visible = false; foregroundScenery.visible = false; squareScenery.visible = true;
+    cabinDetails.visible = false; marketScenery.visible = true; forestDetails.visible = false;
   }
 }
 environmentButtons.forEach(button => button.addEventListener('click', () => setEnvironment(button.dataset.scene)));
@@ -668,10 +757,19 @@ function render() {
   garlandLights.forEach((light, i) => {
     light.intensity = 1.7 + (Math.sin(elapsed * 2.1 + i * 1.73) + 1) * 0.65;
   });
+  bulbMeshes.forEach((bulb, i) => {
+    const phase = bulb.userData.twinklePhase;
+    const pulse = 0.52 + (Math.sin(elapsed * 2.8 + phase) + 1) * 0.72;
+    bulb.material.emissiveIntensity = pulse * 3.0;
+  });
+  tinyBulbs.forEach((bulb, i) => {
+    const phase = bulb.userData.twinklePhase;
+    bulb.material.emissiveIntensity = 1.1 + (Math.sin(elapsed * 4.1 + phase) + 1) * 2.6;
+  });
   bulbSprites.forEach((sprite, i) => {
-    const pulse = 0.88 + Math.sin(elapsed * 2.0 + i * 0.61) * 0.12;
+    const pulse = 0.55 + (Math.sin(elapsed * 2.8 + i * 0.73) + 1) * 0.34;
     sprite.scale.setScalar(0.58 * pulse);
-    sprite.material.opacity = 0.72 + pulse * 0.20;
+    sprite.material.opacity = 0.24 + pulse * 0.72;
   });
   twinkleStars.forEach(({ mesh, phase }) => {
     const shimmer = 0.55 + (Math.sin(elapsed * 3.2 + phase) + 1) * 0.22;
