@@ -27,7 +27,8 @@ function configureControls(target) {
   controls.target.copy(target);
   controls.enableDamping = true;
   controls.dampingFactor = 0.055;
-  controls.minDistance = 7;
+  // The reading view is intentionally much closer than the overview controls allow.
+  controls.minDistance = selected ? 1.2 : 7;
   controls.maxDistance = 24;
   controls.maxPolarAngle = Math.PI * 0.48;
   controls.minPolarAngle = Math.PI * 0.12;
