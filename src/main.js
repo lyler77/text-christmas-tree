@@ -60,81 +60,82 @@ const treeGroup = new THREE.Group();
 scene.add(treeGroup);
 treeGroup.add(trunk);
 
-// Organic fir boughs built as curved woody limbs plus instanced drooping foliage.
-const branchMat = new THREE.MeshStandardMaterial({ color: 0x4b3928, roughness: 0.96 });
+// Layered fir crown: broad, overlapping drooping sprays instead of a radial "antler" skeleton.
+const branchMat = new THREE.MeshStandardMaterial({ color: 0x493a2b, roughness: 0.98 });
 const foliageMats = [
-  new THREE.MeshStandardMaterial({ color: 0x174b38, roughness: 0.9 }),
-  new THREE.MeshStandardMaterial({ color: 0x205b42, roughness: 0.88 }),
-  new THREE.MeshStandardMaterial({ color: 0x2b684b, roughness: 0.86 })
+  new THREE.MeshStandardMaterial({ color: 0x123f30, roughness: 0.94 }),
+  new THREE.MeshStandardMaterial({ color: 0x1b523b, roughness: 0.92 }),
+  new THREE.MeshStandardMaterial({ color: 0x286344, roughness: 0.9 })
 ];
 const up = new THREE.Vector3(0, 1, 0);
 const treeRandom = (seed) => { const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-const twigGeo = new THREE.ConeGeometry(0.035, 1, 5);
-const leafGeo = new THREE.ConeGeometry(0.072, 0.46, 5);
-const twigInstances = foliageMats.map(mat => new THREE.InstancedMesh(twigGeo, branchMat, 1200));
-const leafInstances = foliageMats.map(mat => new THREE.InstancedMesh(leafGeo, mat, 5200));
-let twigCounts = [0,0,0], leafCounts = [0,0,0];
-const branchDummy = new THREE.Object3D();
-function addSegment(instance, index, start, end, radius) {
-  const direction = end.clone().sub(start);
-  branchDummy.position.copy(start).add(end).multiplyScalar(0.5);
-  branchDummy.scale.set(radius / 0.035, direction.length(), radius / 0.035);
-  branchDummy.quaternion.setFromUnitVectors(up, direction.normalize());
-  branchDummy.updateMatrix(); instance.setMatrixAt(index, branchDummy.matrix);
+const boughGeo = new THREE.ConeGeometry(0.055, 1, 7);
+const sprayGeo = new THREE.IcosahedronGeometry(1, 1);
+const boughInstances = foliageMats.map(mat => new THREE.InstancedMesh(boughGeo, branchMat, 900));
+const sprayInstances = foliageMats.map(mat => new THREE.InstancedMesh(sprayGeo, mat, 2400));
+const boughCounts = [0,0,0], sprayCounts = [0,0,0];
+const foliageDummy = new THREE.Object3D();
+function addBough(instance, index, a, b, radius) {
+  const direction = b.clone().sub(a);
+  foliageDummy.position.copy(a).add(b).multiplyScalar(0.5);
+  foliageDummy.scale.set(radius / 0.055, direction.length(), radius / 0.055);
+  foliageDummy.quaternion.setFromUnitVectors(up, direction.clone().normalize());
+  foliageDummy.updateMatrix(); instance.setMatrixAt(index, foliageDummy.matrix);
 }
-function addLeaf(index, position, direction, scale = 1) {
-  const slot = index % 3;
-  branchDummy.position.copy(position);
-  branchDummy.scale.set(scale, scale, scale);
-  branchDummy.quaternion.setFromUnitVectors(up, direction.clone().normalize());
-  branchDummy.updateMatrix();
-  leafInstances[slot].setMatrixAt(leafCounts[slot]++, branchDummy.matrix);
+function addSpray(slot, position, direction, length, width, depth, roll = 0) {
+  foliageDummy.position.copy(position);
+  foliageDummy.scale.set(width, depth, length);
+  foliageDummy.quaternion.setFromUnitVectors(up, direction.clone().normalize());
+  foliageDummy.rotateY(roll);
+  foliageDummy.updateMatrix(); sprayInstances[slot].setMatrixAt(sprayCounts[slot]++, foliageDummy.matrix);
 }
-for (let tier = 0; tier < 9; tier++) {
-  const y = 1.42 + tier * 0.64;
-  const crown = 2.62 * (1 - tier / 9.5);
-  const arms = tier < 2 ? 9 : tier < 6 ? 8 : 7;
+for (let tier = 0; tier < 8; tier++) {
+  const y = 1.22 + tier * 0.79;
+  const crownRadius = 2.58 * Math.pow(1 - tier / 8.35, 0.92);
+  const arms = tier < 2 ? 7 : 6;
   for (let arm = 0; arm < arms; arm++) {
-    const seed = tier * 19 + arm * 7;
-    const angle = arm / arms * Math.PI * 2 + tier * 0.37 + (treeRandom(seed) - 0.5) * 0.16;
+    const seed = tier * 31 + arm * 13;
+    const angle = arm / arms * Math.PI * 2 + tier * 0.49 + (treeRandom(seed) - 0.5) * 0.24;
     const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
     const tangent = new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle));
-    const length = crown * (0.88 + treeRandom(seed + 2) * 0.16);
-    const root = new THREE.Vector3(radial.x * 0.12, y, radial.z * 0.12);
-    const mid = root.clone().add(radial.clone().multiplyScalar(length * 0.56)).add(new THREE.Vector3(0, -length * 0.075, 0));
-    const tip = root.clone().add(radial.clone().multiplyScalar(length)).add(new THREE.Vector3(0, -length * 0.22, 0));
-    const curve = new THREE.CatmullRomCurve3([root, mid, tip]);
-    const woody = new THREE.Mesh(new THREE.TubeGeometry(curve, 9, Math.max(0.025, 0.075 - tier * 0.005), 5, false), branchMat);
+    const length = crownRadius * (0.82 + treeRandom(seed + 4) * 0.20);
+    const root = radial.clone().multiplyScalar(0.10).add(new THREE.Vector3(0, y, 0));
+    const shoulder = root.clone().add(radial.clone().multiplyScalar(length * 0.58)).add(new THREE.Vector3(0, -length * 0.035, 0));
+    const tip = root.clone().add(radial.clone().multiplyScalar(length)).add(new THREE.Vector3(0, -length * (0.19 + treeRandom(seed + 8) * 0.07), 0));
+    const curve = new THREE.CatmullRomCurve3([root, shoulder, tip]);
+    const woody = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, Math.max(0.025, 0.085 - tier * 0.006), 6, false), branchMat);
     woody.castShadow = true; treeGroup.add(woody);
-    for (let j = 0; j < 7; j++) {
-      const t = 0.20 + j * 0.11;
+    // Each bough carries a small fan of secondary sprays; their weight pulls the silhouette down.
+    for (let j = 0; j < 5; j++) {
+      const t = 0.22 + j * 0.145;
       const anchor = curve.getPoint(t);
-      for (const side of [-1, 1]) {
-        const spread = length * (0.18 + t * 0.08);
-        const end = anchor.clone().add(radial.clone().multiplyScalar(spread))
-          .add(tangent.clone().multiplyScalar(side * (0.13 + t * 0.12)))
-          .add(new THREE.Vector3(0, -spread * (0.34 + t * 0.10), 0));
-        const slot = (tier + arm + j + (side > 0 ? 1 : 0)) % 3;
-        addSegment(twigInstances[slot], twigCounts[slot]++, anchor, end, Math.max(0.012, 0.035 - tier * 0.002));
-        for (let k = 0; k < 4; k++) {
-          const nt = 0.24 + k * 0.19;
-          const p = anchor.clone().lerp(end, nt);
-          const dir = radial.clone().multiplyScalar(0.62)
-            .add(tangent.clone().multiplyScalar(side * 0.30))
-            .add(new THREE.Vector3(0, -0.68 - k * 0.06, 0)).normalize();
-          addLeaf(tier + arm + j + k, p.clone().add(dir.clone().multiplyScalar(0.10)), dir, 0.82 + treeRandom(seed + j * 3 + k) * 0.35);
-        }
-      }
+      const side = j % 2 === 0 ? 1 : -1;
+      const fan = radial.clone().multiplyScalar(0.72)
+        .add(tangent.clone().multiplyScalar(side * (0.22 + treeRandom(seed + j) * 0.13)))
+        .add(new THREE.Vector3(0, -0.48 - t * 0.24, 0)).normalize();
+      const sprayLength = length * (0.22 + (1 - t) * 0.10);
+      const end = anchor.clone().add(radial.clone().multiplyScalar(sprayLength * 0.62))
+        .add(tangent.clone().multiplyScalar(side * sprayLength * 0.30))
+        .add(new THREE.Vector3(0, -sprayLength * 0.42, 0));
+      const slot = (tier + arm + j) % 3;
+      addBough(boughInstances[slot], boughCounts[slot]++, anchor, end, Math.max(0.012, 0.034 - tier * 0.002));
+      // Broad overlapping foliage pads make a continuous soft fir canopy, not separate spikes.
+      addSpray(slot, anchor.clone().lerp(end, 0.52), fan, sprayLength * 0.72, 0.17 + sprayLength * 0.10, 0.105, side * 0.18);
+      addSpray((slot + 1) % 3, end, fan, sprayLength * 0.66, 0.14 + sprayLength * 0.08, 0.095, -side * 0.14);
+      const underside = fan.clone().add(new THREE.Vector3(0, -0.34, 0)).normalize();
+      addSpray((slot + 2) % 3, anchor.clone().lerp(end, 0.72).add(new THREE.Vector3(0, -0.10, 0)), underside, sprayLength * 0.48, 0.13, 0.085, side * 0.1);
     }
-    for (let q = 0; q < 3; q++) {
-      const p = curve.getPoint(0.58 + q * 0.16);
-      const dir = radial.clone().multiplyScalar(0.35).add(new THREE.Vector3(0, -0.94, 0)).normalize();
-      addLeaf(tier + q, p.clone().add(dir.clone().multiplyScalar(0.12)), dir, 1.1);
+    // A few shorter sprays fill the top of each bough and visually merge adjacent tiers.
+    for (let k = 0; k < 3; k++) {
+      const t = 0.36 + k * 0.22;
+      const p = curve.getPoint(t);
+      const dir = radial.clone().multiplyScalar(0.62).add(new THREE.Vector3(0, -0.30, 0)).normalize();
+      addSpray((tier + arm + k) % 3, p, dir, length * 0.28, 0.15, 0.09, k * 0.35);
     }
   }
 }
-twigInstances.forEach((mesh, i) => { mesh.count = twigCounts[i]; mesh.castShadow = true; treeGroup.add(mesh); });
-leafInstances.forEach((mesh, i) => { mesh.count = leafCounts[i]; mesh.castShadow = true; treeGroup.add(mesh); });
+boughInstances.forEach((mesh, i) => { mesh.count = boughCounts[i]; mesh.castShadow = true; treeGroup.add(mesh); });
+sprayInstances.forEach((mesh, i) => { mesh.count = sprayCounts[i]; mesh.castShadow = true; mesh.receiveShadow = true; treeGroup.add(mesh); });
 
 const gold = new THREE.MeshStandardMaterial({ color: 0xe6bd73, metalness: 0.72, roughness: 0.24, emissive: 0x4a2b0b, emissiveIntensity: 0.24 });
 const ruby = new THREE.MeshStandardMaterial({ color: 0xa83d38, metalness: 0.38, roughness: 0.22 });
@@ -267,8 +268,9 @@ for (let i = 0; i < envelopeWishes.length; i++) {
   backing.castShadow = true; backing.receiveShadow = true; group.add(backing);
   // The letter sits inside the envelope, behind the folded front pocket.
   const letterMat = new THREE.MeshStandardMaterial({ map: makeLetterTexture(envelopeWishes[i][0], envelopeWishes[i][1]), roughness: 0.95, side: THREE.DoubleSide });
-  const letter = new THREE.Mesh(new THREE.PlaneGeometry(0.70, 0.84), letterMat);
-  letter.position.set(0, -0.18, 0.04); group.add(letter);
+  const letter = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.78), letterMat);
+  // Stowed fully behind the envelope body; it only comes forward as the flap opens.
+  letter.position.set(0, -0.16, -0.052); group.add(letter);
   const leftFold = makeFold([[-0.46,0.31],[0,0.02],[-0.46,-0.31]], envelopeMat, 0.052);
   const rightFold = makeFold([[0.46,0.31],[0,-0.02],[0.46,-0.31]], envelopeMat, 0.053);
   const bottomFold = makeFold([[-0.46,-0.31],[0,-0.02],[0.46,-0.31]], envelopeMat, 0.058);
@@ -301,18 +303,21 @@ function selectEnvelope(item) {
 }
 function closeEnvelope() {
   if (!selected) return;
-  selected.opened = false; selected = null;
+  selected.opened = false;
+  selected = null;
   panel.hidden = true; backButton.hidden = true; intro.hidden = false;
-  controls.enabled = true;
-  animateCamera(new THREE.Vector3(8.6,5.1,12.8), new THREE.Vector3(0,3.1,0), 850);
+  // Restore the same tree orientation and framing used on first load.
+  treeGroup.rotation.y = 0;
+  controls.enabled = false;
+  animateCamera(new THREE.Vector3(8.6,5.1,12.8), new THREE.Vector3(0,3.1,0), 850, true);
 }
 backButton.addEventListener('click', closeEnvelope);
 function hitEnvelope(event, item = null) {
   pointer.x = (event.clientX / innerWidth) * 2 - 1;
   pointer.y = -(event.clientY / innerHeight) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
-  const targets = item ? item.group.children : envelopeItems.flatMap(entry => entry.group.children);
-  return raycaster.intersectObjects(targets, false);
+  const targets = item ? [item.group] : envelopeItems.map(entry => entry.group);
+  return raycaster.intersectObjects(targets, true);
 }
 renderer.domElement.addEventListener('pointerdown', (event) => {
   if (selected) {
@@ -322,7 +327,11 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
   }
   const hits = hitEnvelope(event);
   if (hits.length) {
-    const item = envelopeItems.find(entry => entry.group.children.includes(hits[0].object));
+    const item = envelopeItems.find(entry => {
+      let node = hits[0].object;
+      while (node) { if (node === entry.group) return true; node = node.parent; }
+      return false;
+    });
     if (item) selectEnvelope(item);
   }
 });
@@ -336,8 +345,8 @@ document.addEventListener('pointerdown', (event) => {
 });
 
 let cameraTween = null;
-function animateCamera(position, target, duration) {
-  cameraTween = { start: performance.now(), duration, from: camera.position.clone(), to: position, fromTarget: controls.target.clone(), toTarget: target };
+function animateCamera(position, target, duration, enableControlsOnComplete = false) {
+  cameraTween = { start: performance.now(), duration, from: camera.position.clone(), to: position, fromTarget: controls.target.clone(), toTarget: target, enableControlsOnComplete };
 }
 
 
@@ -369,14 +378,15 @@ function render() {
     positions.setX(i, positions.getX(i) + Math.sin(elapsed * 0.35 + i) * 0.0015);
   }
   positions.needsUpdate = true;
-  if (!selected) treeGroup.rotation.y = elapsed * 0.12;
+  if (!selected) treeGroup.rotation.y += Math.min(0.05, elapsed - (render.lastElapsed || 0)) * 0.12;
+  render.lastElapsed = elapsed;
   envelopeItems.forEach(item => {
     const target = item.opened ? 1 : 0;
     item.openProgress += (target - item.openProgress) * 0.10;
     const p = item.openProgress;
-    item.flapPivot.rotation.x = -Math.PI * 0.88 * p;
-    item.letter.position.y = -0.18 + p * 0.58;
-    item.letter.position.z = 0.04 + p * 0.10;
+    item.flapPivot.rotation.x = Math.PI * 0.88 * p;
+    item.letter.position.y = -0.16 + p * 0.78;
+    item.letter.position.z = -0.052 + p * 0.20;
     item.letter.rotation.x = -p * 0.08;
     item.seal.visible = p < 0.12;
   });
@@ -387,7 +397,11 @@ function render() {
     const eased = t * t * (3 - 2 * t);
     camera.position.lerpVectors(cameraTween.from, cameraTween.to, eased);
     controls.target.lerpVectors(cameraTween.fromTarget, cameraTween.toTarget, eased);
-    if (t >= 1) cameraTween = null;
+    if (t >= 1) {
+      const enableControls = cameraTween.enableControlsOnComplete;
+      cameraTween = null;
+      if (enableControls) controls.enabled = true;
+    }
   }
   controls.update();
   renderer.render(scene, camera);
