@@ -60,7 +60,7 @@ const treeGroup = new THREE.Group();
 scene.add(treeGroup);
 treeGroup.add(trunk);
 
-// Organic fir boughs: curved, weight-bearing branches with layered drooping sprays.
+// Organic fir boughs built as curved woody limbs plus instanced drooping foliage.
 const branchMat = new THREE.MeshStandardMaterial({ color: 0x4b3928, roughness: 0.96 });
 const foliageMats = [
   new THREE.MeshStandardMaterial({ color: 0x174b38, roughness: 0.9 }),
@@ -69,6 +69,27 @@ const foliageMats = [
 ];
 const up = new THREE.Vector3(0, 1, 0);
 const treeRandom = (seed) => { const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const twigGeo = new THREE.ConeGeometry(0.035, 1, 5);
+const leafGeo = new THREE.ConeGeometry(0.072, 0.46, 5);
+const twigInstances = foliageMats.map(mat => new THREE.InstancedMesh(twigGeo, branchMat, 1200));
+const leafInstances = foliageMats.map(mat => new THREE.InstancedMesh(leafGeo, mat, 5200));
+let twigCounts = [0,0,0], leafCounts = [0,0,0];
+const branchDummy = new THREE.Object3D();
+function addSegment(instance, index, start, end, radius) {
+  const direction = end.clone().sub(start);
+  branchDummy.position.copy(start).add(end).multiplyScalar(0.5);
+  branchDummy.scale.set(radius / 0.035, direction.length(), radius / 0.035);
+  branchDummy.quaternion.setFromUnitVectors(up, direction.normalize());
+  branchDummy.updateMatrix(); instance.setMatrixAt(index, branchDummy.matrix);
+}
+function addLeaf(index, position, direction, scale = 1) {
+  const slot = index % 3;
+  branchDummy.position.copy(position);
+  branchDummy.scale.set(scale, scale, scale);
+  branchDummy.quaternion.setFromUnitVectors(up, direction.clone().normalize());
+  branchDummy.updateMatrix();
+  leafInstances[slot].setMatrixAt(leafCounts[slot]++, branchDummy.matrix);
+}
 for (let tier = 0; tier < 9; tier++) {
   const y = 1.42 + tier * 0.64;
   const crown = 2.62 * (1 - tier / 9.5);
@@ -85,54 +106,35 @@ for (let tier = 0; tier < 9; tier++) {
     const curve = new THREE.CatmullRomCurve3([root, mid, tip]);
     const woody = new THREE.Mesh(new THREE.TubeGeometry(curve, 9, Math.max(0.025, 0.075 - tier * 0.005), 5, false), branchMat);
     woody.castShadow = true; treeGroup.add(woody);
-    // Dense sprays grow around the bough, angled outward and down, not upward like antlers.
     for (let j = 0; j < 7; j++) {
-      const t = 0.22 + j * 0.105;
+      const t = 0.20 + j * 0.11;
       const anchor = curve.getPoint(t);
       for (const side of [-1, 1]) {
         const spread = length * (0.18 + t * 0.08);
-        const end = anchor.clone()
-          .add(radial.clone().multiplyScalar(spread))
+        const end = anchor.clone().add(radial.clone().multiplyScalar(spread))
           .add(tangent.clone().multiplyScalar(side * (0.13 + t * 0.12)))
           .add(new THREE.Vector3(0, -spread * (0.34 + t * 0.10), 0));
-        const sprayCurve = new THREE.CatmullRomCurve3([
-          anchor,
-          anchor.clone().lerp(end, 0.52).add(new THREE.Vector3(0, -0.035, 0)),
-          end
-        ]);
-        const spray = new THREE.Mesh(
-          new THREE.TubeGeometry(sprayCurve, 5, Math.max(0.012, 0.032 - tier * 0.002), 4, false),
-          branchMat
-        );
-        treeGroup.add(spray);
-        // Short, overlapping needle boughlets create a soft layered silhouette.
+        const slot = (tier + arm + j + (side > 0 ? 1 : 0)) % 3;
+        addSegment(twigInstances[slot], twigCounts[slot]++, anchor, end, Math.max(0.012, 0.035 - tier * 0.002));
         for (let k = 0; k < 4; k++) {
-          const nt = 0.28 + k * 0.19;
-          const p = sprayCurve.getPoint(nt);
-          const leafDir = radial.clone().multiplyScalar(0.62)
+          const nt = 0.24 + k * 0.19;
+          const p = anchor.clone().lerp(end, nt);
+          const dir = radial.clone().multiplyScalar(0.62)
             .add(tangent.clone().multiplyScalar(side * 0.30))
             .add(new THREE.Vector3(0, -0.68 - k * 0.06, 0)).normalize();
-          const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.075 - tier * 0.003, 0.42 - tier * 0.025, 5), foliageMats[(tier + arm + j + k) % foliageMats.length]);
-          leaf.position.copy(p).add(leafDir.clone().multiplyScalar(0.11));
-          leaf.quaternion.setFromUnitVectors(up, leafDir);
-          leaf.scale.set(1.0, 1.0, 0.82);
-          leaf.castShadow = true;
-          treeGroup.add(leaf);
+          addLeaf(tier + arm + j + k, p.clone().add(dir.clone().multiplyScalar(0.10)), dir, 0.82 + treeRandom(seed + j * 3 + k) * 0.35);
         }
       }
     }
-    // A few long outer tips hang below the branch ends and break the mechanical symmetry.
     for (let q = 0; q < 3; q++) {
-      const t = 0.58 + q * 0.16;
-      const p = curve.getPoint(t);
+      const p = curve.getPoint(0.58 + q * 0.16);
       const dir = radial.clone().multiplyScalar(0.35).add(new THREE.Vector3(0, -0.94, 0)).normalize();
-      const tipMesh = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.52, 5), foliageMats[(tier + q) % 3]);
-      tipMesh.position.copy(p).add(dir.clone().multiplyScalar(0.12));
-      tipMesh.quaternion.setFromUnitVectors(up, dir);
-      treeGroup.add(tipMesh);
+      addLeaf(tier + q, p.clone().add(dir.clone().multiplyScalar(0.12)), dir, 1.1);
     }
   }
 }
+twigInstances.forEach((mesh, i) => { mesh.count = twigCounts[i]; mesh.castShadow = true; treeGroup.add(mesh); });
+leafInstances.forEach((mesh, i) => { mesh.count = leafCounts[i]; mesh.castShadow = true; treeGroup.add(mesh); });
 
 const gold = new THREE.MeshStandardMaterial({ color: 0xe6bd73, metalness: 0.72, roughness: 0.24, emissive: 0x4a2b0b, emissiveIntensity: 0.24 });
 const ruby = new THREE.MeshStandardMaterial({ color: 0xa83d38, metalness: 0.38, roughness: 0.22 });
