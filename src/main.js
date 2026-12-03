@@ -265,7 +265,8 @@ const tinyBulbMaterials = [
 ];
 const miniStarGeo = new THREE.OctahedronGeometry(0.052, 0);
 for (let i = 0; i < 110; i += 2) {
-  const p = garlandPoints[i * 2];
+  const anchor = branchTipAnchors[(i * 7) % branchTipAnchors.length];
+  const p = anchor.position.clone().add(anchor.radial.clone().multiplyScalar(0.075));
   const bulb = new THREE.Mesh(bulbGeo, bulbMat);
   bulb.position.copy(p);
   treeGroup.add(bulb);
@@ -283,7 +284,8 @@ for (let i = 0; i < 260; i++) {
   const y = 1.58 + t * 5.38;
   const radius = 3.06 * (1 - t * 0.91);
   const angle = t * Math.PI * 2 * 5.4 + (i % 2 ? 0.10 : -0.10);
-  const p = new THREE.Vector3(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+  const anchor = branchTipAnchors[(i * 13 + 5) % branchTipAnchors.length];
+  const p = anchor.position.clone().add(anchor.radial.clone().multiplyScalar(0.10));
   const tiny = new THREE.Mesh(tinyBulbGeo, tinyBulbMaterials[i % tinyBulbMaterials.length]);
   tiny.position.copy(p);
   treeGroup.add(tiny);
