@@ -474,6 +474,35 @@ for (let i = 0; i < 18; i++) {
   starGlow.position.set(x, y, -18 - seeded(i + 1520) * 2);
   forestDetails.add(starGlow);
 }
+// Snow-night forest atmosphere: moon, layered aurora ribbons and a distant ridge of lights.
+const forestMoon = new THREE.Mesh(new THREE.SphereGeometry(1.05, 32, 24), new THREE.MeshBasicMaterial({ color: 0xdce9ef }));
+forestMoon.position.set(10.5, 10.8, -21);
+forestDetails.add(forestMoon);
+const moonHalo = new THREE.Mesh(new THREE.SphereGeometry(1.48, 32, 24), new THREE.MeshBasicMaterial({
+  color: 0x8db6c7, transparent: true, opacity: 0.10, side: THREE.BackSide
+}));
+moonHalo.position.copy(forestMoon.position);
+forestDetails.add(moonHalo);
+for (let band = 0; band < 3; band++) {
+  const points = [];
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24;
+    points.push(new THREE.Vector3(
+      -17 + t * 34,
+      8.2 + Math.sin(t * Math.PI * 2.2 + band * 0.85) * (0.55 + band * 0.12) + band * 0.62,
+      -20 - band * 0.45
+    ));
+  }
+  const aurora = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 90, 0.075 + band * 0.018, 8, false),
+    new THREE.MeshBasicMaterial({
+      color: [0x4e9b91, 0x5687a4, 0x8b79ad][band],
+      transparent: true, opacity: 0.22 - band * 0.035,
+      blending: THREE.AdditiveBlending
+    })
+  );
+  forestDetails.add(aurora);
+}
 scene.add(forestDetails);
 
 const cabinDetails = new THREE.Group();
@@ -491,6 +520,38 @@ const cabinString = new THREE.Mesh(new THREE.TubeGeometry(
   48, 0.018, 5, false
 ), new THREE.MeshStandardMaterial({ color: 0x8b6b45, roughness: 0.8 }));
 cabinDetails.add(cabinString);
+// A small alpine hamlet gives this theme a readable place, not just isolated props.
+function addVillageHouse(x, z, scale, wallColor, roofColor) {
+  const house = new THREE.Group();
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.55, 1.75), new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.96 }));
+  wall.position.y = 0.82; house.add(wall);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.78, 1.25, 4), new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.92 }));
+  roof.position.y = 2.12; roof.rotation.y = Math.PI / 4; house.add(roof);
+  const snowRoof = new THREE.Mesh(new THREE.ConeGeometry(1.82, 0.16, 4), new THREE.MeshStandardMaterial({ color: 0xe5e8e4, roughness: 1 }));
+  snowRoof.position.y = 2.78; snowRoof.rotation.y = Math.PI / 4; house.add(snowRoof);
+  for (const wx of [-0.58, 0.58]) {
+    const window = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.42), new THREE.MeshBasicMaterial({ color: 0xffc36f }));
+    window.position.set(wx, 0.98, 0.89); house.add(window);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.52, 0.045), new THREE.MeshStandardMaterial({ color: 0x392c25, roughness: 0.8 }));
+    frame.position.set(wx, 0.98, 0.87); house.add(frame);
+  }
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.82), new THREE.MeshStandardMaterial({ color: 0x332820 }));
+  door.position.set(0, 0.42, 0.89); house.add(door);
+  const glow = new THREE.PointLight(0xffb969, 9, 5, 2); glow.position.set(0, 1.4, 1.1); house.add(glow);
+  house.position.set(x, 0, z); house.scale.setScalar(scale); cabinDetails.add(house);
+}
+addVillageHouse(-11.2, -12.5, 1.05, 0x654b3b, 0x3c3432);
+addVillageHouse(10.8, -13.5, 0.88, 0x594337, 0x35434a);
+addVillageHouse(-14.2, -17.2, 0.72, 0x66503e, 0x493c37);
+for (const x of [-12.2, -9.8, 9.7, 12.0]) {
+  const pine = new THREE.Group();
+  for (let tier = 0; tier < 4; tier++) {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.85 - tier * 0.13, 1.5, 7), new THREE.MeshStandardMaterial({ color: tier % 2 ? 0x254a3d : 0x1b3b34, roughness: 1 }));
+    cone.position.y = 0.9 + tier * 0.68; pine.add(cone);
+  }
+  pine.position.set(x, 0, -10.5 - (Math.abs(x) % 2));
+  cabinDetails.add(pine);
+}
 scene.add(cabinDetails); cabinDetails.visible = false;
 
 const marketScenery = new THREE.Group();
@@ -504,10 +565,27 @@ for (const x of [-10.5, 10.5]) {
   awning.position.y = 1.15; stall.add(awning);
   stall.position.set(x, 0, -12.5); marketScenery.add(stall);
 }
-for (let i = 0; i < 11; i++) {
-  const pennant = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.42, 3), new THREE.MeshStandardMaterial({ color: i % 2 ? 0xa64b42 : 0xd5b477, roughness: 0.9 }));
-  pennant.position.set(-8 + i * 1.6, 4.8 - Math.sin(i / 10 * Math.PI) * 0.5, -15.5);
-  pennant.rotation.z = Math.PI; marketScenery.add(pennant);
+// A recognizable market entrance arch frames the distant square without crossing the tree silhouette.
+const archMat = new THREE.MeshStandardMaterial({ color: 0x684b36, roughness: 0.82 });
+const archLeft = new THREE.Mesh(new THREE.BoxGeometry(0.32, 5.4, 0.34), archMat);
+archLeft.position.set(-13.2, 2.7, -19); marketScenery.add(archLeft);
+const archRight = archLeft.clone(); archRight.position.x = 13.2; marketScenery.add(archRight);
+const archTop = new THREE.Mesh(new THREE.BoxGeometry(26.7, 0.34, 0.38), archMat);
+archTop.position.set(0, 5.35, -19); marketScenery.add(archTop);
+for (let i = 0; i < 23; i++) {
+  const t = i / 22;
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), new THREE.MeshBasicMaterial({
+    color: i % 3 === 0 ? 0xffd17e : (i % 3 === 1 ? 0xffe8c1 : 0xc1dfff)
+  }));
+  bulb.position.set(-12.7 + t * 25.4, 5.12 - Math.sin(t * Math.PI) * 0.85, -18.72);
+  marketScenery.add(bulb);
+}
+for (let i = 0; i < 6; i++) {
+  const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.10, 8, 20), new THREE.MeshStandardMaterial({ color: 0x28543d, roughness: 0.9 }));
+  wreath.position.set(-11 + i * 4.4, 3.8 + (i % 2) * 0.45, -18.7);
+  wreath.rotation.y = Math.PI / 2; marketScenery.add(wreath);
+  const bow = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), new THREE.MeshStandardMaterial({ color: 0xb84c3d, metalness: 0.25, roughness: 0.45 }));
+  bow.position.set(wreath.position.x, wreath.position.y - 0.48, -18.65); marketScenery.add(bow);
 }
 scene.add(marketScenery); marketScenery.visible = false;
 
