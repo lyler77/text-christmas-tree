@@ -21,7 +21,7 @@ DECLARE
   v_bucket_key char(64);
   v_now timestamptz := NOW();
 BEGIN
-  IF COALESCE(current_setting('request.jwt.claims', true)::jsonb ->> 'role', '') <> 'service_role' THEN
+  IF COALESCE(NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role', '') <> 'service_role' THEN
     RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
   END IF;
 
@@ -176,7 +176,7 @@ BEGIN
       IF NOT FOUND THEN
         RETURN jsonb_build_object('error', 'TREE_NOT_FOUND');
       END IF;
-      IF v_tree.owner_token_hash <> p_payload ->> 'tokenHash' THEN
+      IF v_tree.owner_token_hash::text <> (p_payload ->> 'tokenHash') THEN
         RETURN jsonb_build_object('error', 'MANAGER_AUTH_FAILED');
       END IF;
 
@@ -216,7 +216,7 @@ BEGIN
       IF NOT FOUND THEN
         RETURN jsonb_build_object('error', 'TREE_NOT_FOUND');
       END IF;
-      IF v_tree.reader_token_hash <> p_payload ->> 'tokenHash' THEN
+      IF v_tree.reader_token_hash::text <> (p_payload ->> 'tokenHash') THEN
         RETURN jsonb_build_object('error', 'READER_AUTH_FAILED');
       END IF;
 
@@ -245,7 +245,7 @@ BEGIN
       IF NOT FOUND THEN
         RETURN jsonb_build_object('error', 'TREE_NOT_FOUND');
       END IF;
-      IF v_tree.reader_token_hash <> p_payload ->> 'tokenHash' THEN
+      IF v_tree.reader_token_hash::text <> (p_payload ->> 'tokenHash') THEN
         RETURN jsonb_build_object('error', 'READER_AUTH_FAILED');
       END IF;
 
@@ -266,7 +266,7 @@ BEGIN
       IF NOT FOUND THEN
         RETURN jsonb_build_object('error', 'TREE_NOT_FOUND');
       END IF;
-      IF v_tree.owner_token_hash <> p_payload ->> 'tokenHash' THEN
+      IF v_tree.owner_token_hash::text <> (p_payload ->> 'tokenHash') THEN
         RETURN jsonb_build_object('error', 'MANAGER_AUTH_FAILED');
       END IF;
 
@@ -287,7 +287,7 @@ BEGIN
       IF NOT FOUND THEN
         RETURN jsonb_build_object('error', 'TREE_NOT_FOUND');
       END IF;
-      IF v_tree.owner_token_hash <> p_payload ->> 'tokenHash' THEN
+      IF v_tree.owner_token_hash::text <> (p_payload ->> 'tokenHash') THEN
         RETURN jsonb_build_object('error', 'MANAGER_AUTH_FAILED');
       END IF;
 
