@@ -60,82 +60,103 @@ const treeGroup = new THREE.Group();
 scene.add(treeGroup);
 treeGroup.add(trunk);
 
-// Layered fir crown: broad, overlapping drooping sprays instead of a radial "antler" skeleton.
-const branchMat = new THREE.MeshStandardMaterial({ color: 0x493a2b, roughness: 0.98 });
-const foliageMats = [
-  new THREE.MeshStandardMaterial({ color: 0x123f30, roughness: 0.94 }),
-  new THREE.MeshStandardMaterial({ color: 0x1b523b, roughness: 0.92 }),
-  new THREE.MeshStandardMaterial({ color: 0x286344, roughness: 0.9 })
+// Natural pine crown built from layered boughs and thousands of individual needles.
+const branchMat = new THREE.MeshStandardMaterial({ color: 0x493b2b, roughness: 1 });
+const needleMats = [
+  new THREE.MeshStandardMaterial({ color: 0x123d2e, roughness: 0.92 }),
+  new THREE.MeshStandardMaterial({ color: 0x1a5039, roughness: 0.9 }),
+  new THREE.MeshStandardMaterial({ color: 0x286342, roughness: 0.88 })
 ];
-const up = new THREE.Vector3(0, 1, 0);
-const treeRandom = (seed) => { const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-const boughGeo = new THREE.ConeGeometry(0.055, 1, 7);
-const sprayGeo = new THREE.IcosahedronGeometry(1, 1);
-const boughInstances = foliageMats.map(mat => new THREE.InstancedMesh(boughGeo, branchMat, 900));
-const sprayInstances = foliageMats.map(mat => new THREE.InstancedMesh(sprayGeo, mat, 2400));
-const boughCounts = [0,0,0], sprayCounts = [0,0,0];
-const foliageDummy = new THREE.Object3D();
-function addBough(instance, index, a, b, radius) {
-  const direction = b.clone().sub(a);
-  foliageDummy.position.copy(a).add(b).multiplyScalar(0.5);
-  foliageDummy.scale.set(radius / 0.055, direction.length(), radius / 0.055);
-  foliageDummy.quaternion.setFromUnitVectors(up, direction.clone().normalize());
-  foliageDummy.updateMatrix(); instance.setMatrixAt(index, foliageDummy.matrix);
+const axisY = new THREE.Vector3(0, 1, 0);
+const seeded = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const needleGeo = new THREE.ConeGeometry(0.018, 0.25, 5);
+const needleMeshes = needleMats.map(mat => new THREE.InstancedMesh(needleGeo, mat, 26000));
+const needleCounts = [0, 0, 0];
+const needleDummy = new THREE.Object3D();
+function putNeedle(slot, position, direction, length = 1) {
+  needleDummy.position.copy(position);
+  needleDummy.quaternion.setFromUnitVectors(axisY, direction.clone().normalize());
+  needleDummy.scale.set(0.78 + length * 0.22, length, 0.78 + length * 0.22);
+  needleDummy.updateMatrix();
+  if (needleCounts[slot] < needleMeshes[slot].count) needleMeshes[slot].setMatrixAt(needleCounts[slot]++, needleDummy.matrix);
 }
-function addSpray(slot, position, direction, length, width, depth, roll = 0) {
-  foliageDummy.position.copy(position);
-  foliageDummy.scale.set(width, depth, length);
-  foliageDummy.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), direction.clone().normalize());
-  foliageDummy.rotateZ(roll);
-  foliageDummy.updateMatrix(); sprayInstances[slot].setMatrixAt(sprayCounts[slot]++, foliageDummy.matrix);
-}
-for (let tier = 0; tier < 8; tier++) {
-  const y = 1.22 + tier * 0.79;
-  const crownRadius = 2.58 * Math.pow(1 - tier / 8.35, 0.92);
-  const arms = tier < 2 ? 7 : 6;
-  for (let arm = 0; arm < arms; arm++) {
-    const seed = tier * 31 + arm * 13;
-    const angle = arm / arms * Math.PI * 2 + tier * 0.49 + (treeRandom(seed) - 0.5) * 0.24;
-    const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
-    const tangent = new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle));
-    const length = crownRadius * (0.82 + treeRandom(seed + 4) * 0.20);
-    const root = radial.clone().multiplyScalar(0.10).add(new THREE.Vector3(0, y, 0));
-    const shoulder = root.clone().add(radial.clone().multiplyScalar(length * 0.58)).add(new THREE.Vector3(0, -length * 0.035, 0));
-    const tip = root.clone().add(radial.clone().multiplyScalar(length)).add(new THREE.Vector3(0, -length * (0.19 + treeRandom(seed + 8) * 0.07), 0));
-    const curve = new THREE.CatmullRomCurve3([root, shoulder, tip]);
-    const woody = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, Math.max(0.025, 0.085 - tier * 0.006), 6, false), branchMat);
-    woody.castShadow = true; treeGroup.add(woody);
-    // Each bough carries a small fan of secondary sprays; their weight pulls the silhouette down.
-    for (let j = 0; j < 5; j++) {
-      const t = 0.22 + j * 0.145;
-      const anchor = curve.getPoint(t);
-      const side = j % 2 === 0 ? 1 : -1;
-      const fan = radial.clone().multiplyScalar(0.72)
-        .add(tangent.clone().multiplyScalar(side * (0.22 + treeRandom(seed + j) * 0.13)))
-        .add(new THREE.Vector3(0, -0.48 - t * 0.24, 0)).normalize();
-      const sprayLength = length * (0.22 + (1 - t) * 0.10);
-      const end = anchor.clone().add(radial.clone().multiplyScalar(sprayLength * 0.62))
-        .add(tangent.clone().multiplyScalar(side * sprayLength * 0.30))
-        .add(new THREE.Vector3(0, -sprayLength * 0.42, 0));
-      const slot = (tier + arm + j) % 3;
-      addBough(boughInstances[slot], boughCounts[slot]++, anchor, end, Math.max(0.012, 0.034 - tier * 0.002));
-      // Broad overlapping foliage pads make a continuous soft fir canopy, not separate spikes.
-      addSpray(slot, anchor.clone().lerp(end, 0.52), fan, sprayLength * 0.72, 0.17 + sprayLength * 0.10, 0.105, side * 0.18);
-      addSpray((slot + 1) % 3, end, fan, sprayLength * 0.66, 0.14 + sprayLength * 0.08, 0.095, -side * 0.14);
-      const underside = fan.clone().add(new THREE.Vector3(0, -0.34, 0)).normalize();
-      addSpray((slot + 2) % 3, anchor.clone().lerp(end, 0.72).add(new THREE.Vector3(0, -0.10, 0)), underside, sprayLength * 0.48, 0.13, 0.085, side * 0.1);
-    }
-    // A few shorter sprays fill the top of each bough and visually merge adjacent tiers.
-    for (let k = 0; k < 3; k++) {
-      const t = 0.36 + k * 0.22;
-      const p = curve.getPoint(t);
-      const dir = radial.clone().multiplyScalar(0.62).add(new THREE.Vector3(0, -0.30, 0)).normalize();
-      addSpray((tier + arm + k) % 3, p, dir, length * 0.28, 0.15, 0.09, k * 0.35);
+function addNeedleSpray(start, end, radial, tangent, seed, slot) {
+  const axis = end.clone().sub(start);
+  const length = axis.length();
+  const along = axis.clone().normalize();
+  const across = tangent.clone().add(radial.clone().multiplyScalar(0.28)).normalize();
+  const down = new THREE.Vector3(0, -1, 0);
+  const steps = Math.max(3, Math.floor(length / 0.095));
+  for (let n = 0; n <= steps; n++) {
+    const t = n / steps;
+    const center = start.clone().lerp(end, t);
+    const fullness = Math.sin(Math.PI * (0.12 + t * 0.78));
+    const fan = [
+      across.clone().add(down.clone().multiplyScalar(0.58)),
+      across.clone().negate().add(down.clone().multiplyScalar(0.58)),
+      radial.clone().add(down.clone().multiplyScalar(0.38)),
+      radial.clone().negate().add(down.clone().multiplyScalar(0.38)),
+      down.clone().add(along.clone().multiplyScalar(0.18))
+    ];
+    for (let k = 0; k < fan.length; k++) {
+      const d = fan[k].add(along.clone().multiplyScalar((seeded(seed + n * 9 + k) - 0.5) * 0.36)).normalize();
+      const offset = d.clone().multiplyScalar(0.045 + fullness * 0.045);
+      putNeedle((slot + k + n) % 3, center.clone().add(offset), d, 0.82 + seeded(seed + k * 17 + n) * 0.48);
     }
   }
 }
-boughInstances.forEach((mesh, i) => { mesh.count = boughCounts[i]; mesh.castShadow = true; treeGroup.add(mesh); });
-sprayInstances.forEach((mesh, i) => { mesh.count = sprayCounts[i]; mesh.castShadow = true; mesh.receiveShadow = true; treeGroup.add(mesh); });
+for (let tier = 0; tier < 8; tier++) {
+  const y = 1.18 + tier * 0.80;
+  const radius = 2.58 * Math.pow(1 - tier / 8.25, 0.92);
+  const armCount = tier < 2 ? 8 : 7;
+  for (let arm = 0; arm < armCount; arm++) {
+    const seed = tier * 101 + arm * 23;
+    const angle = arm / armCount * Math.PI * 2 + tier * 0.43 + (seeded(seed) - 0.5) * 0.22;
+    const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+    const tangent = new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle));
+    const reach = radius * (0.86 + seeded(seed + 2) * 0.13);
+    const root = new THREE.Vector3(radial.x * 0.12, y, radial.z * 0.12);
+    const mid = root.clone().add(radial.clone().multiplyScalar(reach * 0.55)).add(new THREE.Vector3(0, -reach * 0.035, 0));
+    const tip = root.clone().add(radial.clone().multiplyScalar(reach)).add(new THREE.Vector3(0, -reach * (0.20 + seeded(seed + 4) * 0.10), 0));
+    const mainCurve = new THREE.CatmullRomCurve3([root, mid, tip]);
+    const wood = new THREE.Mesh(new THREE.TubeGeometry(mainCurve, 14, Math.max(0.022, 0.082 - tier * 0.006), 6, false), branchMat);
+    wood.castShadow = true; treeGroup.add(wood);
+    // Five secondary twigs fan sideways and down from each bough.
+    for (let twig = 0; twig < 5; twig++) {
+      const t = 0.20 + twig * 0.15;
+      const anchor = mainCurve.getPoint(t);
+      const side = twig % 2 ? 1 : -1;
+      const twigLen = reach * (0.22 + (1 - t) * 0.08);
+      const twigEnd = anchor.clone()
+        .add(radial.clone().multiplyScalar(twigLen * 0.62))
+        .add(tangent.clone().multiplyScalar(side * twigLen * (0.26 + seeded(seed + twig) * 0.10)))
+        .add(new THREE.Vector3(0, -twigLen * (0.36 + t * 0.12), 0));
+      const twigCurve = new THREE.CatmullRomCurve3([
+        anchor,
+        anchor.clone().lerp(twigEnd, 0.52).add(new THREE.Vector3(0, 0.025, 0)),
+        twigEnd
+      ]);
+      const twigWood = new THREE.Mesh(new THREE.TubeGeometry(twigCurve, 7, Math.max(0.009, 0.026 - tier * 0.0018), 5, false), branchMat);
+      treeGroup.add(twigWood);
+      addNeedleSpray(anchor, twigEnd, radial, tangent.clone().multiplyScalar(side), seed + twig * 11, (tier + arm + twig) % 3);
+      // Shorter inner sprays create a dense, layered skirt around the trunk.
+      const innerStart = mainCurve.getPoint(Math.max(0.12, t - 0.10));
+      const innerEnd = innerStart.clone()
+        .add(radial.clone().multiplyScalar(twigLen * 0.48))
+        .add(tangent.clone().multiplyScalar(-side * twigLen * 0.16))
+        .add(new THREE.Vector3(0, -twigLen * 0.28, 0));
+      addNeedleSpray(innerStart, innerEnd, radial, tangent.clone().multiplyScalar(-side), seed + twig * 19, (tier + arm + twig + 1) % 3);
+    }
+    // The terminal leader and bough tip also carry needles, so no bare branch ends show.
+    addNeedleSpray(mainCurve.getPoint(0.48), tip, radial, tangent, seed + 71, (tier + arm) % 3);
+  }
+}
+needleMeshes.forEach((mesh, i) => {
+  mesh.count = needleCounts[i];
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  treeGroup.add(mesh);
+});
 
 const gold = new THREE.MeshStandardMaterial({ color: 0xe6bd73, metalness: 0.72, roughness: 0.24, emissive: 0x4a2b0b, emissiveIntensity: 0.24 });
 const ruby = new THREE.MeshStandardMaterial({ color: 0xa83d38, metalness: 0.38, roughness: 0.22 });
@@ -298,8 +319,10 @@ function selectEnvelope(item) {
   panel.hidden = false; backButton.hidden = true; intro.hidden = true;
   controls.enabled = false; item.opened = true;
   const world = new THREE.Vector3(); item.group.getWorldPosition(world);
-  const direction = new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
-  animateCamera(world.clone().add(direction.multiplyScalar(2.25)).add(new THREE.Vector3(0,0.2,0)), world, 850);
+  const front = new THREE.Vector3(0, 0, 1).applyQuaternion(item.group.getWorldQuaternion(new THREE.Quaternion())).normalize();
+  const viewTarget = world.clone().add(new THREE.Vector3(0, 0.08, 0));
+  // The paper's front (+Z) faces the camera directly, rather than being viewed edge-on.
+  animateCamera(viewTarget.clone().add(front.multiplyScalar(2.75)), viewTarget, 900);
 }
 function closeEnvelope() {
   if (!selected) return;
@@ -308,13 +331,16 @@ function closeEnvelope() {
   panel.hidden = true; backButton.hidden = true; intro.hidden = false;
   // Restore the same tree orientation and framing used on first load.
   treeGroup.rotation.y = 0;
+  cameraTween = null;
   controls.enabled = false;
-  animateCamera(new THREE.Vector3(8.6,5.1,12.8), new THREE.Vector3(0,3.1,0), 850, true);
+  controls.target.set(0, 3.1, 0);
+  animateCamera(new THREE.Vector3(8.6,5.1,12.8), new THREE.Vector3(0,3.1,0), 1000, true);
 }
 backButton.addEventListener('click', closeEnvelope);
 function hitEnvelope(event, item = null) {
-  pointer.x = (event.clientX / innerWidth) * 2 - 1;
-  pointer.y = -(event.clientY / innerHeight) * 2 + 1;
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
   const targets = item ? [item.group] : envelopeItems.map(entry => entry.group);
   return raycaster.intersectObjects(targets, true);
@@ -385,9 +411,9 @@ function render() {
     item.openProgress += (target - item.openProgress) * 0.10;
     const p = item.openProgress;
     item.flapPivot.rotation.x = Math.PI * 0.88 * p;
-    item.letter.position.y = -0.16 + p * 0.78;
-    item.letter.position.z = -0.052 + p * 0.20;
-    item.letter.rotation.x = -p * 0.08;
+    item.letter.position.y = -0.16 + p * 0.88;
+    item.letter.position.z = -0.052 + p * 0.31;
+    item.letter.rotation.set(0, 0, 0);
     item.seal.visible = p < 0.12;
   });
   star.rotation.y = elapsed * 0.24;
