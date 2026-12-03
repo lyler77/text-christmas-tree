@@ -62,9 +62,10 @@ export function createApp({ pool, allowedOrigins = [], rateLimitSecret }) {
   }));
   app.use(express.json({ limit: '12kb' }));
 
-  app.get('/health', (_req, res) => {
-    res.json({ ok: true, data: { status: 'healthy' } });
-  });
+  app.get('/health', asyncRoute(async (_req, res) => {
+    await pool.query('SELECT 1');
+    res.json({ ok: true, data: { status: 'healthy', database: 'connected' } });
+  }));
 
   app.post('/api/trees', asyncRoute(async (req, res) => {
     const ipKey = getClientKey(req, rateLimitSecret);
