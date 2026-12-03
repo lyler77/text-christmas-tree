@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS trees (
   recipient_name VARCHAR(40),
   theme VARCHAR(16) NOT NULL CHECK (theme IN ('forest', 'cabin', 'square')),
   owner_token_hash CHAR(64) NOT NULL,
+  reader_token_hash CHAR(64) NOT NULL,
   accepting_wishes BOOLEAN NOT NULL DEFAULT TRUE,
   next_branch_slot INTEGER NOT NULL DEFAULT 0 CHECK (next_branch_slot >= 0),
   reveal_at TIMESTAMPTZ,
