@@ -425,7 +425,7 @@ function render() {
     const target = item.opened ? 1 : 0;
     item.openProgress += (target - item.openProgress) * 0.10;
     const p = item.openProgress;
-    item.letter.visible = item.opened || p > 0.04;
+    item.letter.visible = item.opened;
     item.flapPivot.rotation.x = Math.PI * 0.88 * p;
     item.letter.position.y = -0.18 + p * 0.78;
     item.letter.position.z = 0.105 + p * 0.035;
