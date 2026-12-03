@@ -21,6 +21,7 @@ mount.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 3.1, 0);
+controls.saveState();
 controls.enableDamping = true;
 controls.dampingFactor = 0.055;
 controls.minDistance = 7;
@@ -69,8 +70,8 @@ const needleMats = [
 ];
 const axisY = new THREE.Vector3(0, 1, 0);
 const seeded = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-const needleGeo = new THREE.ConeGeometry(0.018, 0.25, 5);
-const needleMeshes = needleMats.map(mat => new THREE.InstancedMesh(needleGeo, mat, 26000));
+const needleGeo = new THREE.ConeGeometry(0.022, 0.30, 5);
+const needleMeshes = needleMats.map(mat => new THREE.InstancedMesh(needleGeo, mat, 90000));
 const needleCounts = [0, 0, 0];
 const needleDummy = new THREE.Object3D();
 function putNeedle(slot, position, direction, length = 1) {
@@ -86,17 +87,21 @@ function addNeedleSpray(start, end, radial, tangent, seed, slot) {
   const along = axis.clone().normalize();
   const across = tangent.clone().add(radial.clone().multiplyScalar(0.28)).normalize();
   const down = new THREE.Vector3(0, -1, 0);
-  const steps = Math.max(3, Math.floor(length / 0.095));
+  const steps = Math.max(4, Math.floor(length / 0.060));
   for (let n = 0; n <= steps; n++) {
     const t = n / steps;
     const center = start.clone().lerp(end, t);
     const fullness = Math.sin(Math.PI * (0.12 + t * 0.78));
     const fan = [
-      across.clone().add(down.clone().multiplyScalar(0.58)),
-      across.clone().negate().add(down.clone().multiplyScalar(0.58)),
-      radial.clone().add(down.clone().multiplyScalar(0.38)),
-      radial.clone().negate().add(down.clone().multiplyScalar(0.38)),
-      down.clone().add(along.clone().multiplyScalar(0.18))
+      across.clone().add(down.clone().multiplyScalar(0.42)),
+      across.clone().negate().add(down.clone().multiplyScalar(0.42)),
+      radial.clone().add(down.clone().multiplyScalar(0.30)),
+      radial.clone().negate().add(down.clone().multiplyScalar(0.30)),
+      down.clone().add(along.clone().multiplyScalar(0.12)),
+      new THREE.Vector3(0, 1, 0).add(radial.clone().multiplyScalar(0.35)),
+      new THREE.Vector3(0, 1, 0).add(across.clone().multiplyScalar(0.65)),
+      new THREE.Vector3(0, -0.25, 0).add(radial.clone().multiplyScalar(0.85)),
+      across.clone().multiplyScalar(0.55).add(down.clone().multiplyScalar(0.85))
     ];
     for (let k = 0; k < fan.length; k++) {
       const d = fan[k].add(along.clone().multiplyScalar((seeded(seed + n * 9 + k) - 0.5) * 0.36)).normalize();
@@ -148,7 +153,7 @@ for (let tier = 0; tier < 8; tier++) {
       addNeedleSpray(innerStart, innerEnd, radial, tangent.clone().multiplyScalar(-side), seed + twig * 19, (tier + arm + twig + 1) % 3);
     }
     // The terminal leader and bough tip also carry needles, so no bare branch ends show.
-    addNeedleSpray(mainCurve.getPoint(0.48), tip, radial, tangent, seed + 71, (tier + arm) % 3);
+    addNeedleSpray(root, tip, radial, tangent, seed + 71, (tier + arm) % 3);
   }
 }
 needleMeshes.forEach((mesh, i) => {
@@ -276,10 +281,15 @@ for (let i = 0; i < envelopeWishes.length; i++) {
   const group = new THREE.Group();
   group.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
   group.rotation.y = Math.PI / 2 - angle;
-  // A hanging cord visibly loops over the supporting bough.
+  // One continuous hanging loop: its ends meet the envelope and its rear arc wraps the bough behind it.
   const cordCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.10, 0.48, -0.02), new THREE.Vector3(-0.10, 0.68, -0.12),
-    new THREE.Vector3(0.10, 0.68, -0.12), new THREE.Vector3(0.10, 0.48, -0.02)
+    new THREE.Vector3(-0.17, 0.31, 0.025),
+    new THREE.Vector3(-0.19, 0.48, -0.12),
+    new THREE.Vector3(-0.16, 0.68, -0.34),
+    new THREE.Vector3(0, 0.73, -0.48),
+    new THREE.Vector3(0.16, 0.68, -0.34),
+    new THREE.Vector3(0.19, 0.48, -0.12),
+    new THREE.Vector3(0.17, 0.31, 0.025)
   ]);
   const cord = new THREE.Mesh(new THREE.TubeGeometry(cordCurve, 18, 0.018, 6, false), new THREE.MeshStandardMaterial({ color: 0xd8bd82, metalness: 0.55, roughness: 0.35 }));
   group.add(cord);
@@ -289,9 +299,11 @@ for (let i = 0; i < envelopeWishes.length; i++) {
   backing.castShadow = true; backing.receiveShadow = true; group.add(backing);
   // The letter sits inside the envelope, behind the folded front pocket.
   const letterMat = new THREE.MeshStandardMaterial({ map: makeLetterTexture(envelopeWishes[i][0], envelopeWishes[i][1]), roughness: 0.95, side: THREE.DoubleSide });
-  const letter = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.78), letterMat);
-  // Stowed fully behind the envelope body; it only comes forward as the flap opens.
-  letter.position.set(0, -0.16, -0.052); group.add(letter);
+  const letter = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.92), letterMat);
+  // Keep the paper completely hidden until the envelope is actually opened.
+  letter.position.set(0, -0.18, 0.105);
+  letter.visible = false;
+  group.add(letter);
   const leftFold = makeFold([[-0.46,0.31],[0,0.02],[-0.46,-0.31]], envelopeMat, 0.052);
   const rightFold = makeFold([[0.46,0.31],[0,-0.02],[0.46,-0.31]], envelopeMat, 0.053);
   const bottomFold = makeFold([[-0.46,-0.31],[0,-0.02],[0.46,-0.31]], envelopeMat, 0.058);
@@ -306,6 +318,7 @@ for (let i = 0; i < envelopeWishes.length; i++) {
 }
 
 let selected = null;
+let isClosing = false;
 const panel = document.querySelector('#wish-panel');
 const title = document.querySelector('#wish-title');
 const message = document.querySelector('#wish-message');
@@ -317,19 +330,22 @@ function selectEnvelope(item) {
   const data = envelopeWishes[item.index];
   title.textContent = data[0]; message.textContent = data[1];
   panel.hidden = false; backButton.hidden = true; intro.hidden = true;
-  controls.enabled = false; item.opened = true;
+  controls.enabled = false; isClosing = false; item.opened = true;
+  item.letter.visible = true;
   const world = new THREE.Vector3(); item.group.getWorldPosition(world);
   const front = new THREE.Vector3(0, 0, 1).applyQuaternion(item.group.getWorldQuaternion(new THREE.Quaternion())).normalize();
-  const viewTarget = world.clone().add(new THREE.Vector3(0, 0.08, 0));
-  // The paper's front (+Z) faces the camera directly, rather than being viewed edge-on.
-  animateCamera(viewTarget.clone().add(front.multiplyScalar(1.9)), viewTarget, 900);
+  const viewTarget = world.clone().add(new THREE.Vector3(0, 0.58, 0));
+  // Bring the unfolded sheet close enough to read without requiring a manual zoom.
+  animateCamera(viewTarget.clone().add(front.multiplyScalar(1.28)), viewTarget, 900, true);
 }
 function closeEnvelope() {
   if (!selected) return;
   selected.opened = false;
+  selected.letter.visible = false;
   selected = null;
   panel.hidden = true; backButton.hidden = true; intro.hidden = false;
-  // Restore the same tree orientation and framing used on first load.
+  // Freeze the tree and discard every orbit/zoom delta while returning to the saved overview.
+  isClosing = true;
   treeGroup.rotation.y = 0;
   cameraTween = null;
   controls.enabled = false;
@@ -403,15 +419,16 @@ function render() {
     positions.setX(i, positions.getX(i) + Math.sin(elapsed * 0.35 + i) * 0.0015);
   }
   positions.needsUpdate = true;
-  if (!selected) treeGroup.rotation.y += Math.min(0.05, elapsed - (render.lastElapsed || 0)) * 0.12;
+  if (!selected && !isClosing) treeGroup.rotation.y += Math.min(0.05, elapsed - (render.lastElapsed || 0)) * 0.12;
   render.lastElapsed = elapsed;
   envelopeItems.forEach(item => {
     const target = item.opened ? 1 : 0;
     item.openProgress += (target - item.openProgress) * 0.10;
     const p = item.openProgress;
+    item.letter.visible = item.opened || p > 0.04;
     item.flapPivot.rotation.x = Math.PI * 0.88 * p;
-    item.letter.position.y = -0.16 + p * 0.88;
-    item.letter.position.z = -0.052 + p * 0.31;
+    item.letter.position.y = -0.18 + p * 0.78;
+    item.letter.position.z = 0.105 + p * 0.035;
     item.letter.rotation.set(0, 0, 0);
     item.seal.visible = p < 0.12;
   });
@@ -425,10 +442,18 @@ function render() {
     if (t >= 1) {
       const enableControls = cameraTween.enableControlsOnComplete;
       cameraTween = null;
-      if (enableControls) controls.enabled = true;
+      if (enableControls) {
+        if (isClosing) {
+          // OrbitControls.reset clears accumulated pinch/drag zoom state and restores its saved overview.
+          controls.reset();
+          isClosing = false;
+        }
+        controls.enabled = true;
+      }
     }
   }
-  controls.update();
+  // Do not let OrbitControls apply leftover pinch/drag deltas while the scripted camera move is running.
+  if (!cameraTween) controls.update();
   renderer.render(scene, camera);
 }
 render();
