@@ -52,10 +52,10 @@ ground.receiveShadow = true;
 scene.add(ground);
 
 const trunk = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.18, 0.32, 2.15, 12),
-  new THREE.MeshStandardMaterial({ color: 0x65452f, roughness: 1 })
+  new THREE.CylinderGeometry(0.22, 0.38, 2.45, 14),
+  new THREE.MeshStandardMaterial({ color: 0x765038, roughness: 0.96 })
 );
-trunk.position.y = 1.05;
+trunk.position.y = 1.20;
 trunk.castShadow = true;
 const treeGroup = new THREE.Group();
 scene.add(treeGroup);
@@ -120,7 +120,7 @@ for (let tier = 0; tier < 8; tier++) {
     const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
     const tangent = new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle));
     const reach = radius * (0.86 + seeded(seed + 2) * 0.13);
-    const root = new THREE.Vector3(radial.x * 0.12, y, radial.z * 0.12);
+    const root = new THREE.Vector3(radial.x * 0.36, y, radial.z * 0.36);
     const mid = root.clone().add(radial.clone().multiplyScalar(reach * 0.55)).add(new THREE.Vector3(0, -reach * 0.035, 0));
     const tip = root.clone().add(radial.clone().multiplyScalar(reach)).add(new THREE.Vector3(0, -reach * (0.20 + seeded(seed + 4) * 0.10), 0));
     const mainCurve = new THREE.CatmullRomCurve3([root, mid, tip]);
@@ -153,7 +153,7 @@ for (let tier = 0; tier < 8; tier++) {
       addNeedleSpray(innerStart, innerEnd, radial, tangent.clone().multiplyScalar(-side), seed + twig * 19, (tier + arm + twig + 1) % 3);
     }
     // The terminal leader and bough tip also carry needles, so no bare branch ends show.
-    addNeedleSpray(root, tip, radial, tangent, seed + 71, (tier + arm) % 3);
+    addNeedleSpray(mainCurve.getPoint(0.16), tip, radial, tangent, seed + 71, (tier + arm) % 3);
   }
 }
 needleMeshes.forEach((mesh, i) => {
@@ -194,13 +194,35 @@ const garland = new THREE.Mesh(
   new THREE.MeshStandardMaterial({ color: 0xd6a85f, emissive: 0x8a4d16, emissiveIntensity: 0.7, metalness: 0.55 })
 );
 treeGroup.add(garland);
-const bulbGeo = new THREE.SphereGeometry(0.055, 10, 8);
-const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd98b });
+const bulbGeo = new THREE.SphereGeometry(0.060, 12, 10);
+const bulbMat = new THREE.MeshStandardMaterial({
+  color: 0xffe3a6, emissive: 0xffa52f, emissiveIntensity: 2.8,
+  roughness: 0.22, metalness: 0.05
+});
+const glowCanvas = document.createElement('canvas');
+glowCanvas.width = glowCanvas.height = 128;
+const glowCtx = glowCanvas.getContext('2d');
+const glowGradient = glowCtx.createRadialGradient(64, 64, 2, 64, 64, 62);
+glowGradient.addColorStop(0, 'rgba(255,220,145,0.72)');
+glowGradient.addColorStop(0.20, 'rgba(255,190,95,0.30)');
+glowGradient.addColorStop(1, 'rgba(255,170,70,0)');
+glowCtx.fillStyle = glowGradient; glowCtx.fillRect(0, 0, 128, 128);
+const glowTexture = new THREE.CanvasTexture(glowCanvas);
+const glowMaterial = new THREE.SpriteMaterial({ map: glowTexture, color: 0xffd28a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.72 });
+const bulbSprites = [];
+const garlandLights = [];
 for (let i = 0; i < 110; i += 2) {
   const p = garlandPoints[i * 2];
   const bulb = new THREE.Mesh(bulbGeo, bulbMat);
   bulb.position.copy(p);
   treeGroup.add(bulb);
+  const halo = new THREE.Sprite(glowMaterial);
+  halo.position.copy(p); halo.scale.set(0.46, 0.46, 1);
+  treeGroup.add(halo); bulbSprites.push(halo);
+  if (i % 18 === 0) {
+    const point = new THREE.PointLight(0xffbd68, 2.2, 2.8, 2);
+    point.position.copy(p); treeGroup.add(point); garlandLights.push(point);
+  }
 }
 
 const star = new THREE.Mesh(
@@ -334,9 +356,9 @@ function selectEnvelope(item) {
   item.letter.visible = true;
   const world = new THREE.Vector3(); item.group.getWorldPosition(world);
   const front = new THREE.Vector3(0, 0, 1).applyQuaternion(item.group.getWorldQuaternion(new THREE.Quaternion())).normalize();
-  const viewTarget = world.clone().add(new THREE.Vector3(0, 0.58, 0));
-  // Bring the unfolded sheet close enough to read without requiring a manual zoom.
-  animateCamera(viewTarget.clone().add(front.multiplyScalar(1.28)), viewTarget, 900, true);
+  const viewTarget = world.clone().add(new THREE.Vector3(0, 0.52, 0));
+  // A single continuous dolly-in: leave enough margin around the whole sheet.
+  animateCamera(viewTarget.clone().add(front.multiplyScalar(1.62)), viewTarget, 1250, true);
 }
 function closeEnvelope() {
   if (!selected) return;
@@ -344,7 +366,7 @@ function closeEnvelope() {
   selected.letter.visible = false;
   selected = null;
   panel.hidden = true; backButton.hidden = true; intro.hidden = false;
-  // Freeze the tree and discard every orbit/zoom delta while returning to the saved overview.
+  // Freeze the tree while smoothly dollying back to the exact overview pose.
   isClosing = true;
   treeGroup.rotation.y = 0;
   cameraTween = null;
@@ -443,11 +465,7 @@ function render() {
       const enableControls = cameraTween.enableControlsOnComplete;
       cameraTween = null;
       if (enableControls) {
-        if (isClosing) {
-          // OrbitControls.reset clears accumulated pinch/drag zoom state and restores its saved overview.
-          controls.reset();
-          isClosing = false;
-        }
+        if (isClosing) isClosing = false;
         controls.enabled = true;
       }
     }
