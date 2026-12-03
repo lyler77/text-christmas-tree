@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101b27" />
+    <meta name="description" content="一棵可以环绕观看、展开祝福的 3D 文字圣诞树。" />
+    <title>文字圣诞树 · A Tree of Wishes</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="scene" aria-label="可交互的 3D 圣诞树场景"></div>
+      <header class="topbar">
+        <a class="wordmark" href="#" aria-label="文字圣诞树首页">
+          <span class="wordmark-mark">✳</span>
+          <span>WISHING TREE</span>
+        </a>
+        <div class="topbar-note">A little wonder for the winter</div>
+      </header>
+      <section class="intro" id="intro">
+        <p class="eyebrow">A TREE OF WISHES</p>
+        <h1>把祝福，<em>挂在冬天里。</em></h1>
+        <p class="intro-copy">环绕这棵树，找到一封写给你的祝福。</p>
+        <div class="hint"><span class="hint-dot"></span> 拖动旋转 · 滚动缩放 · 点击纸带</div>
+      </section>
+      <nav class="scene-switcher" aria-label="切换场景">
+        <button class="scene-button active" data-scene="forest">雪夜森林</button>
+        <button class="scene-button" data-scene="cabin">温暖小屋</button>
+        <button class="scene-button" data-scene="square">圣诞广场</button>
+      </nav>
+      <button class="back-button" id="back-button" hidden>← 回到整棵树</button>
+      <section class="wish-panel" id="wish-panel" aria-live="polite" hidden>
+        <p class="eyebrow">A WISH FOR YOU</p>
+        <h2 id="wish-title">冬日来信</h2>
+        <p id="wish-message"></p>
+      </section>
+      <div class="footer-note">MADE OF LIGHT · PAPER · LITTLE WISHES</div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
