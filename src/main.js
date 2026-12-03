@@ -64,17 +64,16 @@ ground.receiveShadow = true;
 scene.add(ground);
 
 const trunk = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.30, 0.46, 2.85, 16),
+  new THREE.CylinderGeometry(0.38, 0.54, 4.25, 18),
   new THREE.MeshStandardMaterial({ color: 0x805638, roughness: 0.94 })
 );
-trunk.position.y = 1.40;
+trunk.position.y = 2.05;
 trunk.castShadow = true;
 const treePivot = new THREE.Group();
 treePivot.position.y = 3.1;
 const treeGroup = new THREE.Group();
 treeGroup.position.y = -3.1;
 treePivot.add(treeGroup);
-treePivot.rotation.order = 'ZXY';
 scene.add(treePivot);
 treeGroup.add(trunk);
 
@@ -128,7 +127,7 @@ function addNeedleSpray(start, end, radial, tangent, seed, slot) {
   }
 }
 for (let tier = 0; tier < 8; tier++) {
-  const y = 1.42 + tier * 0.80;
+  const y = 1.82 + tier * 0.80;
   const radius = 2.58 * Math.pow(1 - tier / 8.25, 0.92);
   const armCount = tier < 2 ? 8 : 7;
   for (let arm = 0; arm < armCount; arm++) {
@@ -137,7 +136,7 @@ for (let tier = 0; tier < 8; tier++) {
     const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
     const tangent = new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle));
     const reach = radius * (0.86 + seeded(seed + 2) * 0.13);
-    const root = new THREE.Vector3(radial.x * 0.36, y, radial.z * 0.36);
+    const root = new THREE.Vector3(radial.x * 0.78, y, radial.z * 0.78);
     const mid = root.clone().add(radial.clone().multiplyScalar(reach * 0.55)).add(new THREE.Vector3(0, -reach * 0.035, 0));
     const tip = root.clone().add(radial.clone().multiplyScalar(reach)).add(new THREE.Vector3(0, -reach * (0.20 + seeded(seed + 4) * 0.10), 0));
     const mainCurve = new THREE.CatmullRomCurve3([root, mid, tip]);
@@ -228,6 +227,14 @@ const glowTexture = new THREE.CanvasTexture(glowCanvas);
 const glowMaterial = new THREE.SpriteMaterial({ map: glowTexture, color: 0xffd28a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.86 });
 const bulbSprites = [];
 const garlandLights = [];
+const twinkleStars = [];
+const tinyBulbGeo = new THREE.SphereGeometry(0.027, 8, 8);
+const tinyBulbMaterials = [
+  new THREE.MeshStandardMaterial({ color: 0xffe9b5, emissive: 0xffb84d, emissiveIntensity: 5.2, roughness: 0.2 }),
+  new THREE.MeshStandardMaterial({ color: 0xd8eaff, emissive: 0x83bfff, emissiveIntensity: 3.8, roughness: 0.2 }),
+  new THREE.MeshStandardMaterial({ color: 0xffd5dc, emissive: 0xff718d, emissiveIntensity: 4.2, roughness: 0.2 })
+];
+const miniStarGeo = new THREE.OctahedronGeometry(0.052, 0);
 for (let i = 0; i < 110; i += 2) {
   const p = garlandPoints[i * 2];
   const bulb = new THREE.Mesh(bulbGeo, bulbMat);
@@ -239,6 +246,27 @@ for (let i = 0; i < 110; i += 2) {
   if (i % 12 === 0) {
     const point = new THREE.PointLight(0xffc477, 3.2, 3.4, 2);
     point.position.copy(p); treeGroup.add(point); garlandLights.push(point);
+  }
+}
+// Fine twinkle lights and tiny star-shaped glints fill the gaps between the large bulbs.
+for (let i = 0; i < 260; i++) {
+  const t = (i + 0.35) / 260;
+  const y = 1.58 + t * 5.38;
+  const radius = 2.38 * (1 - t * 0.91);
+  const angle = t * Math.PI * 2 * 5.4 + (i % 2 ? 0.10 : -0.10);
+  const p = new THREE.Vector3(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+  const tiny = new THREE.Mesh(tinyBulbGeo, tinyBulbMaterials[i % tinyBulbMaterials.length]);
+  tiny.position.copy(p);
+  treeGroup.add(tiny);
+  if (i % 4 === 0) {
+    const sparkle = new THREE.Mesh(miniStarGeo, new THREE.MeshBasicMaterial({
+      color: i % 8 === 0 ? 0xffe6a8 : 0xc8e4ff,
+      transparent: true, opacity: 0.88
+    }));
+    sparkle.position.copy(p).multiplyScalar(1.012);
+    sparkle.scale.set(1, 1.35, 0.7);
+    treeGroup.add(sparkle);
+    twinkleStars.push({ mesh: sparkle, phase: i * 0.37 });
   }
 }
 
@@ -361,7 +389,7 @@ let isClosing = false;
 let overviewCameraPosition = camera.position.clone();
 let overviewCameraTarget = controls.target.clone();
 let overviewTreeRotation = treePivot.rotation.y;
-let overviewTreePitch = treePivot.rotation.x;
+let overviewCameraVerticalShift = 0;
 const panel = document.querySelector('#wish-panel');
 const title = document.querySelector('#wish-title');
 const message = document.querySelector('#wish-message');
@@ -376,7 +404,7 @@ function selectEnvelope(item) {
   overviewCameraPosition.copy(camera.position);
   overviewCameraTarget.copy(controls.target);
   overviewTreeRotation = treePivot.rotation.y;
-  overviewTreePitch = treePivot.rotation.x;
+  overviewCameraVerticalShift = item.group.position.y - overviewCameraTarget.y;
   controls.enabled = false;
   isClosing = false;
   item.opened = true;
@@ -393,16 +421,14 @@ function selectEnvelope(item) {
     Math.sin(targetRotation - treePivot.rotation.y),
     Math.cos(targetRotation - treePivot.rotation.y)
   );
-  const envelopeElevation = Math.atan2(item.group.position.y - 3.1, Math.hypot(item.group.position.x, item.group.position.z));
-  const cameraElevation = Math.atan2(
-    overviewCameraPosition.y - overviewCameraTarget.y,
-    Math.hypot(overviewCameraPosition.x - overviewCameraTarget.x, overviewCameraPosition.z - overviewCameraTarget.z)
-  );
-  const pitchDelta = envelopeElevation - cameraElevation;
-  const targetPosition = overviewCameraTarget.clone().add(
+  // Keep the tree upright: pan the camera vertically so the selected envelope moves to screen center.
+  // Move camera and target by the same amount to avoid introducing any tilt.
+  const verticalPan = new THREE.Vector3(0, overviewCameraVerticalShift, 0);
+  const targetPosition = overviewCameraTarget.clone().add(verticalPan).add(
     overviewCameraPosition.clone().sub(overviewCameraTarget).multiplyScalar(0.62)
   );
-  animateScene(targetPosition, overviewCameraTarget.clone(), treePivot.rotation.y + rotationDelta, treePivot.rotation.x + pitchDelta, 1250);
+  const readingTarget = overviewCameraTarget.clone().add(verticalPan);
+  animateScene(targetPosition, readingTarget, treePivot.rotation.y + rotationDelta, 1250);
 }
 function closeEnvelope() {
   if (!selected) return;
@@ -417,11 +443,7 @@ function closeEnvelope() {
     Math.sin(overviewTreeRotation - treePivot.rotation.y),
     Math.cos(overviewTreeRotation - treePivot.rotation.y)
   );
-  const pitchDelta = Math.atan2(
-    Math.sin(overviewTreePitch - treePivot.rotation.x),
-    Math.cos(overviewTreePitch - treePivot.rotation.x)
-  );
-  animateScene(overviewCameraPosition.clone(), overviewCameraTarget.clone(), treePivot.rotation.y + rotationDelta, treePivot.rotation.x + pitchDelta, 1250);
+  animateScene(overviewCameraPosition.clone(), overviewCameraTarget.clone(), treePivot.rotation.y + rotationDelta, 1250);
 }
 backButton.addEventListener('click', closeEnvelope);
 function hitEnvelope(event, item = null) {
@@ -458,7 +480,7 @@ document.addEventListener('pointerdown', (event) => {
 });
 
 let cameraTween = null;
-function animateScene(position, target, treeRotation, treePitch, duration) {
+function animateScene(position, target, treeRotation, duration) {
   cameraTween = {
     start: performance.now(),
     duration,
@@ -467,9 +489,7 @@ function animateScene(position, target, treeRotation, treePitch, duration) {
     fromTarget: controls.target.clone(),
     toTarget: target,
     fromTreeRotation: treePivot.rotation.y,
-    toTreeRotation: treeRotation,
-    fromTreePitch: treePivot.rotation.x,
-    toTreePitch: treePitch
+    toTreeRotation: treeRotation
   };
 }
 
@@ -525,6 +545,11 @@ function render() {
     sprite.scale.setScalar(0.58 * pulse);
     sprite.material.opacity = 0.72 + pulse * 0.20;
   });
+  twinkleStars.forEach(({ mesh, phase }) => {
+    const shimmer = 0.55 + (Math.sin(elapsed * 3.2 + phase) + 1) * 0.22;
+    mesh.material.opacity = shimmer;
+    mesh.scale.setScalar(0.72 + shimmer * 0.42);
+  });
   if (cameraTween) {
     const t = Math.min(1, (performance.now() - cameraTween.start) / cameraTween.duration);
     const eased = t * t * (3 - 2 * t);
@@ -535,16 +560,10 @@ function render() {
       cameraTween.toTreeRotation,
       eased
     );
-    treePivot.rotation.x = THREE.MathUtils.lerp(
-      cameraTween.fromTreePitch,
-      cameraTween.toTreePitch,
-      eased
-    );
     if (t >= 1) {
       camera.position.copy(cameraTween.to);
       controls.target.copy(cameraTween.toTarget);
       treePivot.rotation.y = cameraTween.toTreeRotation;
-      treePivot.rotation.x = cameraTween.toTreePitch;
       cameraTween = null;
       // Recreate controls at the exact settled pose so no old drag/zoom delta can shift it.
       const settledTarget = controls.target.clone();
