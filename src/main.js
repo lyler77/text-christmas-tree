@@ -268,7 +268,7 @@ for (let i = 0; i < envelopeWishes.length; i++) {
   // The letter sits inside the envelope, behind the folded front pocket.
   const letterMat = new THREE.MeshStandardMaterial({ map: makeLetterTexture(envelopeWishes[i][0], envelopeWishes[i][1]), roughness: 0.95, side: THREE.DoubleSide });
   const letter = new THREE.Mesh(new THREE.PlaneGeometry(0.70, 0.84), letterMat);
-  letter.position.set(0, -0.05, 0.012); group.add(letter);
+  letter.position.set(0, -0.18, 0.04); group.add(letter);
   const leftFold = makeFold([[-0.46,0.31],[0,0.02],[-0.46,-0.31]], envelopeMat, 0.052);
   const rightFold = makeFold([[0.46,0.31],[0,-0.02],[0.46,-0.31]], envelopeMat, 0.053);
   const bottomFold = makeFold([[-0.46,-0.31],[0,-0.02],[0.46,-0.31]], envelopeMat, 0.058);
@@ -330,6 +330,10 @@ renderer.domElement.addEventListener('pointermove', (event) => {
   if (selected) { renderer.domElement.style.cursor = 'default'; return; }
   renderer.domElement.style.cursor = hitEnvelope(event).length ? 'pointer' : 'grab';
 });
+// Any click outside the 3D canvas (including the reading panel) dismisses the letter.
+document.addEventListener('pointerdown', (event) => {
+  if (selected && event.target !== renderer.domElement) closeEnvelope();
+});
 
 let cameraTween = null;
 function animateCamera(position, target, duration) {
@@ -371,8 +375,8 @@ function render() {
     item.openProgress += (target - item.openProgress) * 0.10;
     const p = item.openProgress;
     item.flapPivot.rotation.x = -Math.PI * 0.88 * p;
-    item.letter.position.y = -0.05 + p * 0.48;
-    item.letter.position.z = 0.012 + p * 0.10;
+    item.letter.position.y = -0.18 + p * 0.58;
+    item.letter.position.z = 0.04 + p * 0.10;
     item.letter.rotation.x = -p * 0.08;
     item.seal.visible = p < 0.12;
   });
