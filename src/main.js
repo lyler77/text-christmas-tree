@@ -8,7 +8,7 @@ scene.background = new THREE.Color('#172737');
 scene.fog = new THREE.FogExp2('#172737', 0.035);
 
 const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 0.1, 100);
-camera.position.set(8.6, 5.1, 12.8);
+camera.position.set(9.8, 7.0, 16.2);
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
@@ -20,7 +20,7 @@ renderer.toneMappingExposure = 1.25;
 mount.appendChild(renderer.domElement);
 
 let controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 3.1, 0);
+controls.target.set(0, 3.75, 0);
 function configureControls(target) {
   controls.dispose();
   controls = new OrbitControls(camera, renderer.domElement);
@@ -63,11 +63,12 @@ ground.position.y = -0.08;
 ground.receiveShadow = true;
 scene.add(ground);
 
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x68452f, roughness: 0.96 });
 const trunk = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.46, 0.62, 4.25, 18),
-  new THREE.MeshStandardMaterial({ color: 0x805638, roughness: 0.94 })
+  new THREE.CylinderGeometry(0.31, 0.48, 7.05, 20),
+  trunkMat
 );
-trunk.position.y = 2.05;
+trunk.position.y = 3.42;
 trunk.castShadow = true;
 const treePivot = new THREE.Group();
 treePivot.position.y = 3.1;
@@ -136,7 +137,7 @@ for (let tier = 0; tier < 8; tier++) {
     const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
     const tangent = new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle));
     const reach = radius * (0.86 + seeded(seed + 2) * 0.13);
-    const root = new THREE.Vector3(radial.x * 0.58, y, radial.z * 0.58);
+    const root = new THREE.Vector3(radial.x * 0.76, y, radial.z * 0.76);
     const mid = root.clone().add(radial.clone().multiplyScalar(reach * 0.55)).add(new THREE.Vector3(0, -reach * 0.035, 0));
     const tip = root.clone().add(radial.clone().multiplyScalar(reach)).add(new THREE.Vector3(0, -reach * (0.20 + seeded(seed + 4) * 0.10), 0));
     const mainCurve = new THREE.CatmullRomCurve3([root, mid, tip]);
@@ -160,13 +161,7 @@ for (let tier = 0; tier < 8; tier++) {
       const twigWood = new THREE.Mesh(new THREE.TubeGeometry(twigCurve, 7, Math.max(0.009, 0.026 - tier * 0.0018), 5, false), branchMat);
       treeGroup.add(twigWood);
       addNeedleSpray(anchor, twigEnd, radial, tangent.clone().multiplyScalar(side), seed + twig * 11, (tier + arm + twig) % 3);
-      // Shorter inner sprays create a dense, layered skirt around the trunk.
-      const innerStart = mainCurve.getPoint(Math.max(0.12, t - 0.10));
-      const innerEnd = innerStart.clone()
-        .add(radial.clone().multiplyScalar(twigLen * 0.48))
-        .add(tangent.clone().multiplyScalar(-side * twigLen * 0.16))
-        .add(new THREE.Vector3(0, -twigLen * 0.28, 0));
-      addNeedleSpray(innerStart, innerEnd, radial, tangent.clone().multiplyScalar(-side), seed + twig * 19, (tier + arm + twig + 1) % 3);
+      // Keep a clear inner corridor so the continuous central trunk remains visible.
     }
     // The terminal leader and bough tip also carry needles, so no bare branch ends show.
     addNeedleSpray(mainCurve.getPoint(0.16), tip, radial, tangent, seed + 71, (tier + arm) % 3);
@@ -270,11 +265,18 @@ for (let i = 0; i < 260; i++) {
   }
 }
 
-const star = new THREE.Mesh(
-  new THREE.OctahedronGeometry(0.38, 0),
-  new THREE.MeshStandardMaterial({ color: 0xffe0a0, emissive: 0xffb94d, emissiveIntensity: 1.6, metalness: 0.4, roughness: 0.2 })
+const leader = new THREE.Mesh(
+  new THREE.ConeGeometry(0.24, 1.35, 9),
+  new THREE.MeshStandardMaterial({ color: 0x1b5138, roughness: 0.88 })
 );
-star.position.y = 7.12;
+leader.position.y = 7.22;
+leader.rotation.z = Math.PI;
+treeGroup.add(leader);
+const star = new THREE.Mesh(
+  new THREE.OctahedronGeometry(0.42, 0),
+  new THREE.MeshStandardMaterial({ color: 0xffe0a0, emissive: 0xffb94d, emissiveIntensity: 2.0, metalness: 0.4, roughness: 0.2 })
+);
+star.position.y = 8.02;
 treeGroup.add(star);
 
 // Floating snow particles.
@@ -306,6 +308,81 @@ for (const x of [-8.05, -7.05]) {
   hutGroup.add(win);
 }
 scene.add(hutGroup);
+
+
+const distantScenery = new THREE.Group();
+const mountainMat = new THREE.MeshStandardMaterial({ color: 0x344956, roughness: 1, flatShading: true });
+const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xcbd8dc, roughness: 1 });
+for (let i = 0; i < 9; i++) {
+  const x = -17 + i * 4.2, depth = -13 - (i % 3) * 1.8;
+  const height = 4.4 + seeded(i + 800) * 3.6;
+  const peak = new THREE.Mesh(new THREE.ConeGeometry(3.4 + seeded(i + 820), height, 5), mountainMat);
+  peak.position.set(x, height * 0.42 - 0.2, depth); peak.rotation.y = i * 0.7; distantScenery.add(peak);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(1.35 + seeded(i + 830) * 0.6, height * 0.34, 5), snowCapMat);
+  cap.position.set(x, height * 0.80, depth + 0.05); cap.rotation.y = peak.rotation.y; distantScenery.add(cap);
+}
+const groveMats = [
+  new THREE.MeshStandardMaterial({ color: 0x142f2c, roughness: 1 }),
+  new THREE.MeshStandardMaterial({ color: 0x1d3c39, roughness: 1 }),
+  new THREE.MeshStandardMaterial({ color: 0x294947, roughness: 1 })
+];
+for (let i = 0; i < 34; i++) {
+  const angle = i / 34 * Math.PI * 2, radius = 8.8 + seeded(i + 910) * 4.5;
+  const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius - 1.5;
+  const h = 2.8 + seeded(i + 930) * 3.8, fir = new THREE.Group();
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.16, h * 0.42, 6), branchMat);
+  stem.position.y = h * 0.21; fir.add(stem);
+  for (let tier = 0; tier < 3; tier++) {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(h * (0.34 - tier * 0.075), h * 0.52, 7), groveMats[i % groveMats.length]);
+    cone.position.y = h * (0.30 + tier * 0.22); cone.rotation.y = i * 0.37 + tier * 0.4; fir.add(cone);
+  }
+  fir.position.set(x, 0, z); fir.scale.setScalar(0.78 + seeded(i + 950) * 0.42); distantScenery.add(fir);
+}
+scene.add(distantScenery);
+
+const foregroundScenery = new THREE.Group();
+const driftMat = new THREE.MeshStandardMaterial({ color: 0xe1e8e8, roughness: 1 });
+for (let i = 0; i < 12; i++) {
+  const drift = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), driftMat);
+  drift.scale.set(1.3 + seeded(i + 1000) * 1.8, 0.18 + seeded(i + 1010) * 0.16, 0.8 + seeded(i + 1020));
+  const a = i / 12 * Math.PI * 2;
+  drift.position.set(Math.cos(a) * (6.2 + seeded(i + 1030)), -0.08, Math.sin(a) * (6.2 + seeded(i + 1040)));
+  foregroundScenery.add(drift);
+}
+const lanternMat = new THREE.MeshStandardMaterial({ color: 0x382f29, metalness: 0.45, roughness: 0.5 });
+const lanternGlass = new THREE.MeshBasicMaterial({ color: 0xffbd68 });
+for (const [x,z] of [[-5.2,2.8],[5.4,2.2],[-6.4,-2.4],[6.8,-3.5]]) {
+  const post = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.08,1.65,8), lanternMat); pole.position.y = 0.82; post.add(pole);
+  const caseBox = new THREE.Mesh(new THREE.BoxGeometry(0.34,0.48,0.34), lanternMat); caseBox.position.y = 1.72; post.add(caseBox);
+  const glow = new THREE.Mesh(new THREE.BoxGeometry(0.23,0.34,0.23), lanternGlass); glow.position.y = 1.72; post.add(glow);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.28,0.20,4), lanternMat); cap.position.y = 2.06; cap.rotation.y = Math.PI/4; post.add(cap);
+  const light = new THREE.PointLight(0xffb65f, 7, 5, 2); light.position.y = 1.75; post.add(light);
+  post.position.set(x,0,z); foregroundScenery.add(post);
+}
+scene.add(foregroundScenery);
+const pathPoints = [new THREE.Vector3(0,-0.055,12),new THREE.Vector3(-1.2,-0.05,9),new THREE.Vector3(-0.6,-0.05,6),new THREE.Vector3(0.5,-0.05,3.8)];
+const path = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pathPoints),40,1.05,8,false),new THREE.MeshStandardMaterial({ color:0xb8c3c4,roughness:1 }));
+scene.add(path);
+
+const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.34,1.15,0.38), new THREE.MeshStandardMaterial({ color:0x51443e,roughness:1 }));
+chimney.position.set(-6.75,2.42,-5.65); hutGroup.add(chimney);
+const door = new THREE.Mesh(new THREE.PlaneGeometry(0.48,0.86), new THREE.MeshStandardMaterial({ color:0x2a2927,roughness:1 }));
+door.position.set(-7.5,0.48,-4.575); hutGroup.add(door);
+const porchLight = new THREE.PointLight(0xffb969,18,6,2); porchLight.position.set(-7.5,2.0,-4.3); hutGroup.add(porchLight);
+const roofSnow = new THREE.Mesh(new THREE.ConeGeometry(1.86,0.18,4),snowCapMat);
+roofSnow.position.set(-7.5,2.63,-5.5); roofSnow.rotation.y=Math.PI/4; hutGroup.add(roofSnow);
+
+const squareScenery = new THREE.Group();
+const squareMat = new THREE.MeshStandardMaterial({ color:0x46515a,roughness:0.9 });
+for (let i=0;i<8;i++) {
+  const x=-12+i*3.4;
+  const pillar=new THREE.Mesh(new THREE.CylinderGeometry(0.10,0.13,3.0,8),squareMat); pillar.position.set(x,1.5,-8.5); squareScenery.add(pillar);
+  const orb=new THREE.Mesh(new THREE.SphereGeometry(0.22,12,10),new THREE.MeshBasicMaterial({color:i%2?0xffd18a:0xc4e5ff}));
+  orb.position.set(x,3.12,-8.5); squareScenery.add(orb);
+  const lamp=new THREE.PointLight(i%2?0xffc16d:0x9bcfff,8,5,2); lamp.position.copy(orb.position); squareScenery.add(lamp);
+}
+scene.add(squareScenery); squareScenery.visible=false;
 
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
@@ -342,8 +419,9 @@ function makeFold(points, material, z) {
   mesh.position.z = z; mesh.material.side = THREE.DoubleSide; return mesh;
 }
 for (let i = 0; i < envelopeWishes.length; i++) {
-  const y = 1.95 + i * 0.91;
-  const radius = 2.20 * (1 - i * 0.105);
+  const y = 2.05 + i * 0.91;
+  // Place envelopes just beyond the bough tips; the cord reaches inward to a branch.
+  const radius = 2.92 - i * 0.035;
   const angle = i * 2.18 + 0.35;
   const group = new THREE.Group();
   group.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
@@ -351,11 +429,11 @@ for (let i = 0; i < envelopeWishes.length; i++) {
   // One continuous hanging loop: its ends meet the envelope and its rear arc wraps the bough behind it.
   const cordCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-0.17, 0.31, 0.025),
-    new THREE.Vector3(-0.19, 0.48, -0.12),
-    new THREE.Vector3(-0.16, 0.68, -0.34),
-    new THREE.Vector3(0, 0.73, -0.48),
-    new THREE.Vector3(0.16, 0.68, -0.34),
-    new THREE.Vector3(0.19, 0.48, -0.12),
+    new THREE.Vector3(-0.19, 0.48, -0.42),
+    new THREE.Vector3(-0.16, 0.68, -0.82),
+    new THREE.Vector3(0, 0.73, -0.96),
+    new THREE.Vector3(0.16, 0.68, -0.82),
+    new THREE.Vector3(0.19, 0.48, -0.42),
     new THREE.Vector3(0.17, 0.31, 0.025)
   ]);
   const cord = new THREE.Mesh(new THREE.TubeGeometry(cordCurve, 18, 0.018, 6, false), new THREE.MeshStandardMaterial({ color: 0xd8bd82, metalness: 0.55, roughness: 0.35 }));
@@ -500,12 +578,15 @@ function setEnvironment(name) {
   if (name === 'forest') {
     scene.background.set('#172737'); scene.fog.color.set('#172737'); scene.fog.density = 0.035;
     ground.material.color.set('#d9e1e4'); warm.intensity = 95; hutGroup.visible = true;
+    distantScenery.visible = true; foregroundScenery.visible = true; squareScenery.visible = false;
   } else if (name === 'cabin') {
     scene.background.set('#342a2b'); scene.fog.color.set('#342a2b'); scene.fog.density = 0.026;
     ground.material.color.set('#b9b1a3'); warm.intensity = 190; hutGroup.visible = true;
+    distantScenery.visible = true; foregroundScenery.visible = true; squareScenery.visible = false;
   } else {
     scene.background.set('#27313a'); scene.fog.color.set('#27313a'); scene.fog.density = 0.022;
     ground.material.color.set('#c7d0d1'); warm.intensity = 130; hutGroup.visible = false;
+    distantScenery.visible = false; foregroundScenery.visible = false; squareScenery.visible = true;
   }
 }
 environmentButtons.forEach(button => button.addEventListener('click', () => setEnvironment(button.dataset.scene)));
