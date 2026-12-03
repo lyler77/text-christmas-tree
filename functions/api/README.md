@@ -2,46 +2,63 @@
 
 这是文字圣诞树的独立后端，不影响根目录的 Vite + Three.js 前端。
 
+## 技术方式
+
+- Node.js 20+
+- Express HTTP API
+- CloudBase PostgreSQL HTTP API（PostgREST RPC）
+- 不使用数据库直连地址、数据库密码或 `pg` 驱动
+- 所有数据库业务操作通过 `public.tree_api` RPC 执行
+- 创建祝福、限流计数、树行锁和挂点分配在同一个 PostgreSQL 函数调用中完成
+
 ## 本地运行
 
-需要 Node.js 20+ 和 PostgreSQL。
+安装依赖：
 
 ```bash
 cd functions/api
 npm install
 ```
 
-配置环境变量（不要提交真实密码）：
+配置环境变量（不要提交真实密钥）：
 
 ```bash
-export PG_HOST=127.0.0.1
-export PG_PORT=5432
-export PG_DATABASE=text_christmas_tree
-export PG_USER=postgres
-export PG_PASSWORD=your-local-password
-export PG_SSL=false
+export CLOUDBASE_ENV_ID=your-cloudbase-environment-id
+export CLOUDBASE_API_KEY=your-server-side-api-key
 export RATE_LIMIT_SECRET=replace-with-a-long-random-secret
 export ALLOWED_ORIGINS=http://localhost:5173
 ```
 
-先执行 schema.sql，再启动：
+启动 API：
 
 ```bash
 npm start
 npm test
 ```
 
-API 默认监听 http://localhost:9000。
+API 默认监听 http://localhost:9000。运行 API 前，CloudBase PostgreSQL 中必须已经执行 `schema.sql` 和 `cloudbase_rpc.sql`。
 
-## CloudBase 部署准备
+## CloudBase 部署步骤
 
-1. 创建 CloudBase PostgreSQL 环境。
-2. 在数据库控制台执行 schema.sql。
-3. 创建 HTTP 云函数，运行时选择 Node.js 24。
-4. 将本目录作为函数代码目录部署，启动脚本为 scf_bootstrap。
-5. 配置函数环境变量：PG_HOST、PG_PORT、PG_DATABASE、PG_USER、PG_PASSWORD、PG_SSL、RATE_LIMIT_SECRET、ALLOWED_ORIGINS。
-6. 数据库连接信息以 CloudBase 控制台显示为准；函数和数据库应部署在兼容的地域/网络环境中。
-7. 先通过 /health 验证函数和数据库连接，再配置前端 API 地址。
+1. 使用已经创建的 CloudBase 环境和 PostgreSQL 数据库，不要另建独立 PostgreSQL 实例。
+2. 确认项目原有 `schema.sql` 已执行，表为 `trees`、`wishes`、`rate_limit_buckets`。
+3. 在 CloudBase PostgreSQL SQL 编辑器中执行本目录的 `cloudbase_rpc.sql`，创建后端专用 RPC 函数。
+4. 创建 HTTP 云函数，运行时选择 Node.js 20 或更高版本。
+5. 将本目录作为函数代码目录部署，启动脚本使用 `scf_bootstrap`。
+6. 在云函数环境变量中配置：
+   - `CLOUDBASE_ENV_ID`：CloudBase 环境 ID
+   - `CLOUDBASE_API_KEY`：服务端 API Key（对应 `service_role`）
+   - `RATE_LIMIT_SECRET`：随机长密钥
+   - `ALLOWED_ORIGINS`：允许访问 API 的前端域名，多个值用逗号分隔
+7. 访问 `/health`，确认返回数据库 connected 后，再配置前端 API 地址。
+
+## 密钥安全
+
+- `CLOUDBASE_API_KEY` 对应高权限 `service_role`，只能放在云函数环境变量中。
+- 不要将服务端 API Key 放到前端变量、浏览器代码、Git 仓库或聊天消息中。
+- Publishable Key 不用于本项目的后端数据库调用。
+- 不需要为当前方案配置 PostgreSQL 公网地址、安全组、数据库账号或数据库密码。
+- RPC 使用 `SECURITY DEFINER`，函数内部显式校验 JWT role 必须为 `service_role`；不能把 RPC URL 的可访问性或 `GRANT EXECUTE` 单独当作安全边界。
 
 ## 权限凭证
 
@@ -51,4 +68,4 @@ API 默认监听 http://localhost:9000。
 - 赠送型：创建者持管理凭证；收件人持独立阅读凭证。创建者默认只能看信件摘要，不能提前查看祝福正文。
 - 公开分享链接只允许浏览和提交祝福，不授予管理或阅读权限。
 
-不要把数据库密码、管理 token 或 RATE_LIMIT_SECRET 写入前端环境变量或 Git 仓库。
+数据库只保存凭证 SHA-256 哈希。服务端 API Key、管理 token、阅读 token 和 `RATE_LIMIT_SECRET` 都不得写入前端代码或 Git 仓库。
