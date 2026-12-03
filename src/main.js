@@ -98,7 +98,7 @@ for (let tier = 0; tier < tierCount; tier++) {
     const tip = new THREE.Vector3(radial.x * armLength, y - 0.42, radial.z * armLength);
     placeTapered(branchInstances, bi++, root, tip, 0.12 * (1 - tier * 0.035));
 
-    // Four evenly spaced pairs of upward-sweeping branchlets along each bough.
+    // Paired secondary boughlets droop with the main branch, like natural fir growth.
     for (let n = 0; n < 4; n++) {
       const t = 0.34 + n * 0.155;
       const anchor = root.clone().lerp(tip, t);
@@ -107,7 +107,7 @@ for (let tier = 0; tier < tierCount; tier++) {
         const end = anchor.clone()
           .add(radial.clone().multiplyScalar(sweep))
           .add(tangent.clone().multiplyScalar(side * (0.20 + t * 0.10)))
-          .add(new THREE.Vector3(0, 0.12 + t * 0.08, 0));
+          .add(new THREE.Vector3(0, -0.10 - t * 0.12, 0));
         placeTapered(branchletInstances, bli++, anchor, end, 0.075, 0.075);
 
         // Three compact needle sprays sit on each branchlet in a repeated rhythm.
@@ -116,7 +116,7 @@ for (let tier = 0; tier < tierCount; tier++) {
           const p = anchor.clone().lerp(end, nt);
           const spray = radial.clone().multiplyScalar(0.42)
             .add(tangent.clone().multiplyScalar(side * 0.34))
-            .add(new THREE.Vector3(0, 0.72 + q * 0.08, 0)).normalize();
+            .add(new THREE.Vector3(0, -0.72 - q * 0.08, 0)).normalize();
           dummy.position.copy(p);
           dummy.scale.set(0.72, 0.82 + q * 0.08, 0.72);
           dummy.quaternion.setFromUnitVectors(up, spray);
@@ -222,37 +222,70 @@ const wishData = [
   ['心有所向', '愿你心里有方向，脚下有力量。去更远的地方，也别忘了照顾此刻的自己。'],
   ['常有惊喜', '愿生活偶尔偏爱你，让平凡的日子里，也藏着拆开礼物般的小小惊喜。']
 ];
-const ribbonMeshes = [];
-const ribbonColors = [0xb84b42, 0xc99b55, 0x315f56, 0x8c6b9c, 0xd6c29a];
-for (let i = 0; i < 5; i++) {
-  const y = 2.1 + i * 0.9;
-  const radius = 2.25 * (1 - i * 0.105);
+const envelopeItems = [];
+const envelopeColors = [0x9f3e36, 0xc6a064, 0x315b50, 0x7c6688, 0xb7a17b];
+const envelopeWishes = [
+  ['给未来的你', '愿你在新的一年里，依然有勇气出发，也有耐心等待花开。'],
+  ['冬日来信', '愿这个冬天有热茶、有灯火，也有人认真听你说话。'],
+  ['一切顺遂', '愿你所走的路都有回响，所期待的事慢慢来到身旁。'],
+  ['给自己一点时间', '不必事事赶早。愿你自在生长，按照自己的节奏，成为喜欢的模样。'],
+  ['拆开一份惊喜', '愿平凡日子里也常有小小惊喜，愿每一次打开都遇见温柔。']
+];
+const envelopeGold = new THREE.MeshStandardMaterial({ color: 0xd8b878, metalness: 0.48, roughness: 0.38 });
+const envelopePaper = new THREE.MeshStandardMaterial({ color: 0xf4ead7, roughness: 0.94 });
+function makeLetterTexture(titleText, bodyText) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 640;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#f4ead7'; ctx.fillRect(0, 0, 512, 640);
+  ctx.strokeStyle = '#c9b99b'; ctx.lineWidth = 3; ctx.strokeRect(24, 24, 464, 592);
+  ctx.fillStyle = '#9b493e'; ctx.font = 'bold 34px Georgia, serif'; ctx.textAlign = 'center';
+  ctx.fillText(titleText, 256, 115);
+  ctx.strokeStyle = '#c7ae83'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(100, 145); ctx.lineTo(412, 145); ctx.stroke();
+  ctx.fillStyle = '#51483d'; ctx.font = '25px Georgia, serif'; ctx.textAlign = 'left';
+  const chars = [...bodyText]; let line = '', y = 220;
+  for (const ch of chars) {
+    const next = line + ch;
+    if (ctx.measureText(next).width > 310) { ctx.fillText(line, 100, y); line = ch; y += 48; }
+    else line = next;
+  }
+  if (line) ctx.fillText(line, 100, y);
+  ctx.fillStyle = '#a27b50'; ctx.font = 'italic 22px Georgia, serif'; ctx.textAlign = 'center';
+  ctx.fillText('Merry Christmas', 256, 545);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+for (let i = 0; i < envelopeWishes.length; i++) {
+  const y = 2.05 + i * 0.92;
+  const radius = 2.12 * (1 - i * 0.105);
+  const angle = i * 2.18 + 0.35;
   const group = new THREE.Group();
-  const angle = i * 1.72;
   group.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
-  group.rotation.y = -angle + Math.PI / 2;
-  const mat = new THREE.MeshStandardMaterial({ color: ribbonColors[i], roughness: 0.46, metalness: 0.12, side: THREE.DoubleSide });
-  // Temporary folded paper-strip silhouette; the next ribbon phase replaces this
-  // with a true pleated, articulated strip and printed lettering.
-  const shape = new THREE.Shape();
-  shape.moveTo(-0.72, 0);
-  shape.lineTo(-0.45, 0.12);
-  shape.lineTo(-0.18, 0);
-  shape.lineTo(0.1, 0.12);
-  shape.lineTo(0.38, 0);
-  shape.lineTo(0.72, 0.12);
-  shape.lineTo(0.72, 0.48);
-  shape.lineTo(0.38, 0.36);
-  shape.lineTo(0.1, 0.48);
-  shape.lineTo(-0.18, 0.36);
-  shape.lineTo(-0.45, 0.48);
-  shape.lineTo(-0.72, 0.36);
-  shape.closePath();
-  const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), mat);
-  mesh.castShadow = true;
-  group.add(mesh);
+  group.rotation.y = angle + Math.PI;
+  const color = new THREE.MeshStandardMaterial({ color: envelopeColors[i], roughness: 0.68, metalness: 0.04, side: THREE.DoubleSide });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.66, 0.075), color);
+  body.castShadow = true; body.receiveShadow = true; group.add(body);
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.62), color);
+  front.position.z = 0.041; group.add(front);
+  // A real hinged triangular flap, folded over the envelope mouth.
+  const flapPivot = new THREE.Group();
+  flapPivot.position.set(0, 0.32, 0.085);
+  const flapShape = new THREE.Shape();
+  flapShape.moveTo(-0.46, 0); flapShape.lineTo(0.46, 0); flapShape.lineTo(0, -0.34); flapShape.closePath();
+  const flap = new THREE.Mesh(new THREE.ShapeGeometry(flapShape), color);
+  flap.castShadow = true; flapPivot.add(flap); group.add(flapPivot);
+  const letterMat = new THREE.MeshStandardMaterial({
+    map: makeLetterTexture(envelopeWishes[i][0], envelopeWishes[i][1]),
+    roughness: 0.95, side: THREE.DoubleSide
+  });
+  const letter = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.9), letterMat);
+  letter.position.set(0, -0.02, 0.105); group.add(letter);
+  // Small wax seal gives each envelope a tactile focal point.
+  const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.035, 24), new THREE.MeshStandardMaterial({ color: 0x8d302d, roughness: 0.52 }));
+  seal.rotation.x = Math.PI / 2; seal.position.set(0, 0.02, 0.105); group.add(seal);
   treeGroup.add(group);
-  ribbonMeshes.push({ mesh, group, index: i, base: group.position.clone() });
+  envelopeItems.push({ group, flapPivot, letter, seal, index: i, opened: false, openProgress: 0 });
 }
 
 let selected = null;
@@ -262,22 +295,24 @@ const message = document.querySelector('#wish-message');
 const backButton = document.querySelector('#back-button');
 const intro = document.querySelector('#intro');
 
-function selectRibbon(item) {
+function selectEnvelope(item) {
   selected = item;
-  const data = wishData[item.index % wishData.length];
+  const data = envelopeWishes[item.index];
   title.textContent = data[0];
   message.textContent = data[1];
   panel.hidden = false;
   backButton.hidden = false;
   intro.hidden = true;
   controls.enabled = false;
+  item.opened = true;
   const world = new THREE.Vector3();
   item.group.getWorldPosition(world);
   const direction = new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
-  const destination = world.clone().add(direction.multiplyScalar(3.2)).add(new THREE.Vector3(0, 0.4, 0));
+  const destination = world.clone().add(direction.multiplyScalar(2.25)).add(new THREE.Vector3(0, 0.25, 0));
   animateCamera(destination, world, 850);
 }
-function closeRibbon() {
+function closeEnvelope() {
+  if (selected) selected.opened = false;
   selected = null;
   panel.hidden = true;
   backButton.hidden = true;
@@ -285,6 +320,30 @@ function closeRibbon() {
   controls.enabled = true;
   animateCamera(new THREE.Vector3(8.6, 5.1, 12.8), new THREE.Vector3(0, 3.1, 0), 850);
 }
+function closeRibbon() { closeEnvelope(); }
+backButton.addEventListener('click', closeEnvelope);
+renderer.domElement.addEventListener('pointerdown', (event) => {
+  if (selected) return;
+  pointer.x = (event.clientX / innerWidth) * 2 - 1;
+  pointer.y = -(event.clientY / innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const targets = envelopeItems.flatMap(item => item.group.children);
+  const hits = raycaster.intersectObjects(targets, false);
+  if (hits.length) {
+    const item = envelopeItems.find(entry => entry.group === hits[0].object.parent || entry.group.children.includes(hits[0].object));
+    if (item) selectEnvelope(item);
+  }
+});
+renderer.domElement.addEventListener('pointermove', (event) => {
+  if (selected) return;
+  pointer.x = (event.clientX / innerWidth) * 2 - 1;
+  pointer.y = -(event.clientY / innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const targets = envelopeItems.flatMap(item => item.group.children);
+  const hits = raycaster.intersectObjects(targets, false);
+  renderer.domElement.style.cursor = hits.length ? 'pointer' : 'grab';
+});
+
 let cameraTween = null;
 function animateCamera(position, target, duration) {
   cameraTween = { start: performance.now(), duration, from: camera.position.clone(), to: position, fromTarget: controls.target.clone(), toTarget: target };
@@ -336,6 +395,16 @@ function render() {
   }
   positions.needsUpdate = true;
   if (!selected) treeGroup.rotation.y = elapsed * 0.12;
+  envelopeItems.forEach(item => {
+    const target = item.opened ? 1 : 0;
+    item.openProgress += (target - item.openProgress) * 0.10;
+    const p = item.openProgress;
+    item.flapPivot.rotation.x = -Math.PI * 0.92 * p;
+    item.letter.position.y = -0.02 + p * 0.56;
+    item.letter.position.z = 0.105 + p * 0.10;
+    item.letter.rotation.x = -p * 0.08;
+    item.seal.visible = p < 0.12;
+  });
   star.rotation.y = elapsed * 0.24;
   baubles.forEach((b, i) => { b.rotation.y = Math.sin(elapsed * 0.5 + i) * 0.08; });
   if (cameraTween) {
