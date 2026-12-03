@@ -76,10 +76,11 @@ const dummy = new THREE.Object3D();
 const up = new THREE.Vector3(0, 1, 0);
 let bi = 0, bli = 0, ni = 0;
 
-function placeTapered(instance, index, start, end, thickness) {
+function placeTapered(instance, index, start, end, thickness, baseRadius = 0.115) {
   const direction = end.clone().sub(start);
+  const radialScale = thickness / baseRadius;
   dummy.position.copy(start).add(end).multiplyScalar(0.5);
-  dummy.scale.set(thickness, direction.length(), thickness);
+  dummy.scale.set(radialScale, direction.length(), radialScale);
   dummy.quaternion.setFromUnitVectors(up, direction.normalize());
   dummy.updateMatrix();
   instance.setMatrixAt(index, dummy.matrix);
@@ -107,7 +108,7 @@ for (let tier = 0; tier < tierCount; tier++) {
           .add(radial.clone().multiplyScalar(sweep))
           .add(tangent.clone().multiplyScalar(side * (0.20 + t * 0.10)))
           .add(new THREE.Vector3(0, 0.12 + t * 0.08, 0));
-        placeTapered(branchletInstances, bli++, anchor, end, 0.075);
+        placeTapered(branchletInstances, bli++, anchor, end, 0.075, 0.075);
 
         // Three compact needle sprays sit on each branchlet in a repeated rhythm.
         for (let q = 0; q < 3; q++) {
