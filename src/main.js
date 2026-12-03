@@ -433,7 +433,7 @@ function makeFold(points, material, z) {
 for (let i = 0; i < envelopeWishes.length; i++) {
   const y = 2.05 + i * 0.91;
   // Place envelopes just beyond the bough tips; the cord reaches inward to a branch.
-  const radius = 2.78 - i * 0.035;
+  const radius = 3.02 * Math.pow(1 - i / 7.2, 0.9);
   const angle = i * 2.18 + 0.35;
   const group = new THREE.Group();
   group.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
