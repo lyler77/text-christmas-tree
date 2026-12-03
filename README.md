@@ -13,8 +13,8 @@
 ## 当前技术
 
 - 前端：Vite + 原生 JavaScript + Three.js
-- 后端：独立 Node.js API，准备部署为 CloudBase HTTP 云函数
-- 数据库：PostgreSQL
+- 后端：Node.js + Express，部署为 CloudBase HTTP 云函数
+- 数据库：CloudBase PostgreSQL，通过服务端 HTTP RPC 访问，不使用数据库公网连接或密码
 - 现有 3D 场景保留为展示和交互层，在线能力通过 API 加载和保存树、信件数据。
 
 ## 项目文档
@@ -34,7 +34,7 @@ npm run build
 
 ## 后端开发
 
-后端位于 `functions/api`，需要 Node.js 20+ 和 PostgreSQL。运行步骤见 [API README](functions/api/README.md)。
+后端位于 `functions/api`，需要 Node.js 20+、CloudBase 环境 ID 和仅供服务端使用的 API Key。部署与运行步骤见 [API README](functions/api/README.md)。
 
 ## 分支与验收
 
