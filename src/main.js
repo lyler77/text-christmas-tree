@@ -130,13 +130,13 @@ function addNeedleSpray(start, end, radial, tangent, seed, slot) {
 for (let tier = 0; tier < 8; tier++) {
   const y = 1.82 + tier * 0.80;
   const radius = 2.58 * Math.pow(1 - tier / 8.25, 0.92);
-  const armCount = tier < 2 ? 8 : 7;
+  const armCount = tier < 2 ? 10 : 9;
   for (let arm = 0; arm < armCount; arm++) {
     const seed = tier * 101 + arm * 23;
     const angle = arm / armCount * Math.PI * 2 + tier * 0.43 + (seeded(seed) - 0.5) * 0.22;
     const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
     const tangent = new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle));
-    const reach = radius * (0.86 + seeded(seed + 2) * 0.13);
+    const reach = radius * (0.94 + seeded(seed + 2) * 0.10);
     const root = new THREE.Vector3(radial.x * 0.76, y, radial.z * 0.76);
     const collarStart = radial.clone().multiplyScalar(0.39).setY(y);
     const collarCurve = new THREE.CatmullRomCurve3([
@@ -159,7 +159,7 @@ for (let tier = 0; tier < 8; tier++) {
       const t = 0.20 + twig * 0.15;
       const anchor = mainCurve.getPoint(t);
       const side = twig % 2 ? 1 : -1;
-      const twigLen = reach * (0.22 + (1 - t) * 0.08);
+      const twigLen = reach * (0.27 + (1 - t) * 0.10);
       const twigEnd = anchor.clone()
         .add(radial.clone().multiplyScalar(twigLen * 0.62))
         .add(tangent.clone().multiplyScalar(side * twigLen * (0.26 + seeded(seed + twig) * 0.10)))
@@ -207,7 +207,7 @@ const garlandPoints = [];
 for (let i = 0; i <= 260; i++) {
   const t = i / 260;
   const y = 1.55 + t * 5.45;
-  const radius = 2.35 * (1 - t * 0.91);
+  const radius = 2.78 * (1 - t * 0.91);
   const a = t * Math.PI * 2 * 5.4;
   garlandPoints.push(new THREE.Vector3(Math.cos(a) * radius, y, Math.sin(a) * radius));
 }
@@ -258,7 +258,7 @@ for (let i = 0; i < 110; i += 2) {
 for (let i = 0; i < 260; i++) {
   const t = (i + 0.35) / 260;
   const y = 1.58 + t * 5.38;
-  const radius = 2.38 * (1 - t * 0.91);
+  const radius = 2.84 * (1 - t * 0.91);
   const angle = t * Math.PI * 2 * 5.4 + (i % 2 ? 0.10 : -0.10);
   const p = new THREE.Vector3(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
   const tiny = new THREE.Mesh(tinyBulbGeo, tinyBulbMaterials[i % tinyBulbMaterials.length]);
@@ -336,9 +336,9 @@ const groveMats = [
   new THREE.MeshStandardMaterial({ color: 0x1d3c39, roughness: 1 }),
   new THREE.MeshStandardMaterial({ color: 0x294947, roughness: 1 })
 ];
-for (let i = 0; i < 34; i++) {
-  const angle = i / 34 * Math.PI * 2, radius = 8.8 + seeded(i + 910) * 4.5;
-  const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius - 1.5;
+for (let i = 0; i < 22; i++) {
+  const x = -14 + (i % 11) * 2.8 + (Math.floor(i / 11) * 0.7);
+  const z = -12.5 - (i % 3) * 1.2;
   const h = 2.8 + seeded(i + 930) * 3.8, fir = new THREE.Group();
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.16, h * 0.42, 6), branchMat);
   stem.position.y = h * 0.21; fir.add(stem);
@@ -349,6 +349,7 @@ for (let i = 0; i < 34; i++) {
   fir.position.set(x, 0, z); fir.scale.setScalar(0.78 + seeded(i + 950) * 0.42); distantScenery.add(fir);
 }
 scene.add(distantScenery);
+distantScenery.position.z = -5.5;
 
 const foregroundScenery = new THREE.Group();
 const driftMat = new THREE.MeshStandardMaterial({ color: 0xe1e8e8, roughness: 1 });
@@ -371,7 +372,8 @@ for (const [x,z] of [[-5.2,2.8],[5.4,2.2],[-6.4,-2.4],[6.8,-3.5]]) {
   post.position.set(x,0,z); foregroundScenery.add(post);
 }
 scene.add(foregroundScenery);
-const pathPoints = [new THREE.Vector3(0,-0.055,12),new THREE.Vector3(-1.2,-0.05,9),new THREE.Vector3(-0.6,-0.05,6),new THREE.Vector3(0.5,-0.05,3.8)];
+foregroundScenery.position.z = -1.8;
+const pathPoints = [new THREE.Vector3(0,-0.055,15),new THREE.Vector3(-1.2,-0.05,12),new THREE.Vector3(-0.6,-0.05,9),new THREE.Vector3(0.5,-0.05,7)];
 const path = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pathPoints),40,1.05,8,false),new THREE.MeshStandardMaterial({ color:0xb8c3c4,roughness:1 }));
 scene.add(path);
 
@@ -431,7 +433,7 @@ function makeFold(points, material, z) {
 for (let i = 0; i < envelopeWishes.length; i++) {
   const y = 2.05 + i * 0.91;
   // Place envelopes just beyond the bough tips; the cord reaches inward to a branch.
-  const radius = 3.25 - i * 0.035;
+  const radius = 2.78 - i * 0.035;
   const angle = i * 2.18 + 0.35;
   const group = new THREE.Group();
   group.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
@@ -439,11 +441,11 @@ for (let i = 0; i < envelopeWishes.length; i++) {
   // One continuous hanging loop: its ends meet the envelope and its rear arc wraps the bough behind it.
   const cordCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-0.17, 0.31, 0.025),
-    new THREE.Vector3(-0.19, 0.48, -0.52),
-    new THREE.Vector3(-0.16, 0.68, -0.92),
-    new THREE.Vector3(0, 0.73, -1.06),
-    new THREE.Vector3(0.16, 0.68, -0.92),
-    new THREE.Vector3(0.19, 0.48, -0.52),
+    new THREE.Vector3(-0.19, 0.48, -0.24),
+    new THREE.Vector3(-0.16, 0.68, -0.48),
+    new THREE.Vector3(0, 0.73, -0.58),
+    new THREE.Vector3(0.16, 0.68, -0.48),
+    new THREE.Vector3(0.19, 0.48, -0.24),
     new THREE.Vector3(0.17, 0.31, 0.025)
   ]);
   const cord = new THREE.Mesh(new THREE.TubeGeometry(cordCurve, 18, 0.018, 6, false), new THREE.MeshStandardMaterial({ color: 0xd8bd82, metalness: 0.55, roughness: 0.35 }));
@@ -454,7 +456,7 @@ for (let i = 0; i < envelopeWishes.length; i++) {
   backing.castShadow = true; backing.receiveShadow = true; group.add(backing);
   // The letter sits inside the envelope, behind the folded front pocket.
   const letterMat = new THREE.MeshStandardMaterial({ map: makeLetterTexture(envelopeWishes[i][0], envelopeWishes[i][1]), roughness: 0.95, side: THREE.DoubleSide });
-  const letter = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 1.40), letterMat);
+  const letter = new THREE.Mesh(new THREE.PlaneGeometry(1.30, 1.62), letterMat);
   // Keep the paper completely hidden until the envelope is actually opened.
   letter.position.set(0, -0.18, 0.105);
   letter.visible = false;
@@ -478,6 +480,7 @@ let overviewCameraPosition = camera.position.clone();
 let overviewCameraTarget = controls.target.clone();
 let overviewTreeRotation = treePivot.rotation.y;
 let overviewCameraVerticalShift = 0;
+let treeRotationSpeed = 0.12;
 const panel = document.querySelector('#wish-panel');
 const title = document.querySelector('#wish-title');
 const message = document.querySelector('#wish-message');
@@ -613,7 +616,7 @@ function render() {
     positions.setX(i, positions.getX(i) + Math.sin(elapsed * 0.35 + i) * 0.0015);
   }
   positions.needsUpdate = true;
-  if (!selected && !isClosing) treePivot.rotation.y += Math.min(0.05, elapsed - (render.lastElapsed || 0)) * 0.12;
+  if (!selected && !isClosing) treePivot.rotation.y += Math.min(0.05, elapsed - (render.lastElapsed || 0)) * treeRotationSpeed;
   render.lastElapsed = elapsed;
   envelopeItems.forEach(item => {
     const target = item.opened ? 1 : 0;
