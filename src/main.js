@@ -64,7 +64,7 @@ ground.receiveShadow = true;
 scene.add(ground);
 
 const trunk = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.38, 0.54, 4.25, 18),
+  new THREE.CylinderGeometry(0.46, 0.62, 4.25, 18),
   new THREE.MeshStandardMaterial({ color: 0x805638, roughness: 0.94 })
 );
 trunk.position.y = 2.05;
@@ -136,7 +136,7 @@ for (let tier = 0; tier < 8; tier++) {
     const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
     const tangent = new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle));
     const reach = radius * (0.86 + seeded(seed + 2) * 0.13);
-    const root = new THREE.Vector3(radial.x * 0.78, y, radial.z * 0.78);
+    const root = new THREE.Vector3(radial.x * 0.58, y, radial.z * 0.58);
     const mid = root.clone().add(radial.clone().multiplyScalar(reach * 0.55)).add(new THREE.Vector3(0, -reach * 0.035, 0));
     const tip = root.clone().add(radial.clone().multiplyScalar(reach)).add(new THREE.Vector3(0, -reach * (0.20 + seeded(seed + 4) * 0.10), 0));
     const mainCurve = new THREE.CatmullRomCurve3([root, mid, tip]);
