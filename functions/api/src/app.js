@@ -203,7 +203,7 @@ export function createApp({ pool, allowedOrigins = [], rateLimitSecret }) {
   }));
 
   const requireOwner = asyncRoute(async (req, res, next) => {
-    const match = req.get('authorization')?.match(/^Bearer\\s+(.+)$/i);
+    const match = req.get('authorization')?.match(/^Bearer\s+(.+)$/i);
     if (!match) return sendError(res, 401, 'MANAGER_AUTH_REQUIRED', '需要创建者管理凭证');
     const result = await pool.query(
       'SELECT id, owner_token_hash FROM trees WHERE public_id = $1',
@@ -218,7 +218,7 @@ export function createApp({ pool, allowedOrigins = [], rateLimitSecret }) {
   });
 
   const requireReader = asyncRoute(async (req, res, next) => {
-    const match = req.get('authorization')?.match(/^Bearer\\s+(.+)$/i);
+    const match = req.get('authorization')?.match(/^Bearer\s+(.+)$/i);
     if (!match) return sendError(res, 401, 'READER_AUTH_REQUIRED', '需要收件人阅读凭证');
     const result = await pool.query(
       'SELECT id, reader_token_hash FROM trees WHERE public_id = $1',
