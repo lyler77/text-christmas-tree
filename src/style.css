@@ -32,6 +32,16 @@ button, a { font: inherit; }
 .intro-copy { margin: 18px 0 24px; color: rgba(245,239,225,.8); font-family: 'Noto Serif SC', 'Songti SC', serif; font-size: 14px; letter-spacing: .08em; }
 .hint { color: rgba(241,231,210,.68); font-size: 10px; letter-spacing: .08em; }
 .hint-dot { display: inline-block; width: 6px; height: 6px; margin: 0 8px 1px 0; border-radius: 50%; background: var(--gold); box-shadow: 0 0 12px var(--gold); }
+.motion-control {
+  position: absolute; right: 42px; bottom: 94px; z-index: 2;
+  width: 190px; padding: 11px 14px 10px;
+  border: 1px solid rgba(241,231,210,.16); border-radius: 14px;
+  color: rgba(241,231,210,.82); background: rgba(12,22,30,.42);
+  backdrop-filter: blur(14px);
+}
+.motion-control label { display: flex; justify-content: space-between; margin-bottom: 7px; font-size: 10px; letter-spacing: .08em; }
+.motion-control label span { color: var(--gold); font-variant-numeric: tabular-nums; }
+.motion-control input { display: block; width: 100%; height: 3px; margin: 0; accent-color: #dfc38f; cursor: pointer; }
 .scene-switcher { position: absolute; right: 42px; bottom: 34px; display: flex; gap: 7px; padding: 5px; border: 1px solid rgba(241,231,210,.18); border-radius: 999px; background: rgba(12,22,30,.32); backdrop-filter: blur(14px); }
 .scene-button { padding: 10px 15px; border: 0; border-radius: 999px; color: rgba(241,231,210,.72); background: transparent; cursor: pointer; font-size: 11px; transition: color .2s, background .2s; white-space: nowrap; }
 .scene-button:hover { color: #fff; }
@@ -50,6 +60,7 @@ button, a { font: inherit; }
   .intro h1 { font-size: clamp(28px, 8vw, 38px); }
   .intro-copy { margin: 12px 0 16px; font-size: 12px; }
   .scene-switcher { right: 16px; bottom: 20px; left: 16px; justify-content: center; gap: 3px; }
+  .motion-control { right: 16px; bottom: 78px; width: 168px; }
   .scene-button { padding: 9px 12px; font-size: 10px; }
   .footer-note { left: 22px; bottom: 78px; font-size: 8px; }
   .wish-panel { left: 22px; right: 22px; top: 50%; width: auto; padding: 22px; }
