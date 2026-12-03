@@ -316,11 +316,43 @@ const leader = new THREE.Mesh(
 );
 leader.position.y = 7.22;
 treeGroup.add(leader);
-const star = new THREE.Mesh(
-  new THREE.OctahedronGeometry(0.42, 0),
-  new THREE.MeshStandardMaterial({ color: 0xffe0a0, emissive: 0xffb94d, emissiveIntensity: 2.0, metalness: 0.4, roughness: 0.2 })
-);
-star.position.y = 8.02;
+// A dimensional five-point heirloom star: beveled gold body, raised center and inset details.
+const starShape = new THREE.Shape();
+for (let i = 0; i < 10; i++) {
+  const angle = Math.PI / 2 + i * Math.PI / 5;
+  const radius = i % 2 === 0 ? 0.52 : 0.235;
+  const x = Math.cos(angle) * radius;
+  const y = Math.sin(angle) * radius;
+  if (i === 0) starShape.moveTo(x, y); else starShape.lineTo(x, y);
+}
+starShape.closePath();
+const starGeometry = new THREE.ExtrudeGeometry(starShape, {
+  depth: 0.16, bevelEnabled: true, bevelSegments: 3,
+  steps: 1, bevelSize: 0.045, bevelThickness: 0.045, curveSegments: 8
+});
+starGeometry.center();
+const star = new THREE.Group();
+const starBody = new THREE.Mesh(starGeometry, new THREE.MeshStandardMaterial({
+  color: 0xf4cc79, emissive: 0x8a5014, emissiveIntensity: 0.65,
+  metalness: 0.82, roughness: 0.2
+}));
+star.add(starBody);
+const starCenter = new THREE.Mesh(new THREE.SphereGeometry(0.105, 20, 16), new THREE.MeshStandardMaterial({
+  color: 0xfff0c4, emissive: 0xffc75d, emissiveIntensity: 1.4,
+  metalness: 0.55, roughness: 0.16
+}));
+starCenter.position.z = 0.115;
+star.add(starCenter);
+for (let i = 0; i < 5; i++) {
+  const bead = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), new THREE.MeshStandardMaterial({
+    color: 0xffe5a5, metalness: 0.7, roughness: 0.2
+  }));
+  const angle = Math.PI / 2 + i * Math.PI * 2 / 5;
+  bead.position.set(Math.cos(angle) * 0.34, Math.sin(angle) * 0.34, 0.11);
+  star.add(bead);
+}
+star.position.set(0, 8.08, 0);
+star.rotation.y = Math.atan2(camera.position.x, camera.position.z);
 treeGroup.add(star);
 
 // Floating snow particles.
@@ -513,31 +545,38 @@ function makeFold(points, material, z) {
   const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), material);
   mesh.position.z = z; mesh.material.side = THREE.DoubleSide; return mesh;
 }
-// Spread letters across the camera-facing half of the crown and attach each one to an outer twig tip.
-const initialViewAngle = Math.atan2(camera.position.z, camera.position.x);
-const envelopeTierTargets = [1, 2.5, 4, 5.5, 7];
-const envelopeAngleOffsets = [-0.92, -0.46, 0, 0.46, 0.92];
+// Place all five letters deliberately on the camera-facing outer shell, not by nearest
+// arbitrary anchors. Their positions are spread vertically and horizontally across the visible crown.
+const viewDir = new THREE.Vector3(camera.position.x, 0, camera.position.z).normalize();
+const viewAngle = Math.atan2(viewDir.z, viewDir.x);
+const envelopeTierTargets = [1, 2.7, 4.4, 6.1, 7.7];
+const envelopeAngleOffsets = [-0.68, -0.34, 0, 0.34, 0.68];
 const usedEnvelopeAnchors = new Set();
 for (let i = 0; i < envelopeWishes.length; i++) {
-  const targetTier = envelopeTierTargets[i] ?? (1 + i * 1.2);
-  const targetAngle = initialViewAngle + (envelopeAngleOffsets[i] ?? 0);
+  const targetTier = envelopeTierTargets[i];
+  const targetAngle = viewAngle + envelopeAngleOffsets[i];
   const candidates = branchTipAnchors
-    .filter(anchor => anchor.tier > 0 && anchor.position.length() > 0.75)
+    .filter(anchor => anchor.tier > 0 && anchor.position.length() > 1.15)
     .map(anchor => {
-      const angleDelta = Math.atan2(Math.sin(anchor.angle - targetAngle), Math.cos(anchor.angle - targetAngle));
-      return { anchor, score: Math.abs(anchor.tier - targetTier) * 0.9 + Math.abs(angleDelta) * 1.8 };
+      const delta = Math.atan2(Math.sin(anchor.angle - targetAngle), Math.cos(anchor.angle - targetAngle));
+      const facing = anchor.radial.dot(viewDir);
+      const score = Math.abs(anchor.tier - targetTier) * 1.15 + Math.abs(delta) * 2.4 + (1 - facing) * 2.2;
+      return { anchor, score, facing };
     })
-    .filter(entry => !usedEnvelopeAnchors.has(entry.anchor))
+    .filter(entry => entry.facing > 0.45 && !usedEnvelopeAnchors.has(entry.anchor))
     .sort((a, b) => a.score - b.score);
-  const anchor = candidates[0]?.anchor ?? branchTipAnchors[(i * 19) % branchTipAnchors.length];
+  const anchor = candidates[0]?.anchor;
+  if (!anchor) throw new Error("No camera-facing branch tip for envelope "+i);
   usedEnvelopeAnchors.add(anchor);
   const radial = anchor.radial.clone();
-  const y = anchor.position.y - 0.16;
-  // The envelope sits just beyond a real branch tip; its loop reaches inward over that branch.
+  const y = anchor.position.y - 0.12;
   const group = new THREE.Group();
-  group.position.copy(anchor.position).add(radial.clone().multiplyScalar(0.48));
+  group.position.copy(anchor.position)
+    .add(radial.clone().multiplyScalar(0.42))
+    .add(viewDir.clone().multiplyScalar(0.82));
   group.position.y = y;
-  group.rotation.y = Math.PI / 2 - anchor.angle;
+  // Local +Z faces the initial camera; the cord curves backward toward the supporting twig.
+  group.rotation.y = Math.atan2(viewDir.x, viewDir.z);
   const cordCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-0.17, 0.31, 0.035),
     new THREE.Vector3(-0.19, 0.48, -0.30),
@@ -752,7 +791,8 @@ function render() {
     item.letter.rotation.set(0, 0, 0);
     item.seal.visible = p < 0.12;
   });
-  star.rotation.y = elapsed * 0.24;
+  star.rotation.z = Math.sin(elapsed * 0.65) * 0.045;
+  star.rotation.y = Math.atan2(camera.position.x, camera.position.z) + Math.sin(elapsed * 0.24) * 0.08;
   baubles.forEach((b, i) => { b.rotation.y = Math.sin(elapsed * 0.5 + i) * 0.08; });
   garlandLights.forEach((light, i) => {
     light.intensity = 1.7 + (Math.sin(elapsed * 2.1 + i * 1.73) + 1) * 0.65;
