@@ -13,7 +13,8 @@
 * { box-sizing: border-box; }
 html, body, #app { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 body { background: #172737; color: var(--cream); }
-button, a { font: inherit; }
+button, input, textarea, select { font: inherit; }
+button { cursor: pointer; }
 #app { position: relative; isolation: isolate; }
 #scene { position: absolute; inset: 0; z-index: -1; }
 #scene canvas { display: block; width: 100%; height: 100%; touch-action: none; }
@@ -25,13 +26,22 @@ button, a { font: inherit; }
 .wordmark { display: inline-flex; gap: 10px; align-items: center; color: var(--cream); text-decoration: none; font-size: 11px; letter-spacing: .2em; font-weight: 600; pointer-events: auto; }
 .wordmark-mark { color: var(--gold); font-size: 19px; }
 .topbar-note { color: var(--muted); font-size: 11px; letter-spacing: .08em; }
-.intro { position: absolute; left: 7.2%; top: 30%; width: min(390px, 38vw); pointer-events: none; text-shadow: 0 2px 24px rgba(0,0,0,.22); }
+.intro { position: absolute; left: 7.2%; top: 30%; width: min(410px, 38vw); pointer-events: none; text-shadow: 0 2px 24px rgba(0,0,0,.22); }
 .eyebrow { margin: 0 0 18px; color: var(--gold); font-size: 9px; letter-spacing: .26em; font-weight: 600; }
 .intro h1 { margin: 0; font-family: 'Noto Serif SC', 'Songti SC', serif; font-size: clamp(30px, 3.5vw, 48px); line-height: 1.45; font-weight: 400; letter-spacing: .04em; }
 .intro h1 em { color: #e5c997; font-style: normal; }
 .intro-copy { margin: 18px 0 24px; color: rgba(245,239,225,.8); font-family: 'Noto Serif SC', 'Songti SC', serif; font-size: 14px; letter-spacing: .08em; }
 .hint { color: rgba(241,231,210,.68); font-size: 10px; letter-spacing: .08em; }
 .hint-dot { display: inline-block; width: 6px; height: 6px; margin: 0 8px 1px 0; border-radius: 50%; background: var(--gold); box-shadow: 0 0 12px var(--gold); }
+.intro-actions { display: flex; gap: 10px; margin-top: 24px; pointer-events: auto; }
+.primary-button, .secondary-button {
+  min-height: 42px; padding: 0 19px; border-radius: 999px; font-size: 11px; letter-spacing: .04em;
+  transition: background .2s, border-color .2s, transform .2s;
+}
+.primary-button { border: 1px solid #e2c58e; color: #26302e; background: #dfc38f; }
+.primary-button:hover { background: #f0d8a8; transform: translateY(-1px); }
+.secondary-button { border: 1px solid rgba(241,231,210,.28); color: var(--cream); background: rgba(12,22,30,.48); }
+.secondary-button:hover { background: rgba(12,22,30,.78); }
 .motion-control {
   position: absolute; right: 42px; bottom: 94px; z-index: 2;
   width: 190px; padding: 11px 14px 10px;
@@ -46,27 +56,68 @@ button, a { font: inherit; }
 .scene-button { padding: 10px 15px; border: 0; border-radius: 999px; color: rgba(241,231,210,.72); background: transparent; cursor: pointer; font-size: 11px; transition: color .2s, background .2s; white-space: nowrap; }
 .scene-button:hover { color: #fff; }
 .scene-button.active { color: #27302e; background: #dfc38f; }
-.footer-note { position: absolute; left: 42px; bottom: 42px; color: rgba(241,231,210,.42); font-size: 9px; letter-spacing: .2em; }
-.wish-panel { position: absolute; top: 50%; right: 8%; width: min(350px, 34vw); transform: translateY(-50%); padding: 30px 32px; border: 1px solid rgba(241,231,210,.2); background: rgba(14,25,31,.72); backdrop-filter: blur(18px); box-shadow: 0 20px 70px rgba(0,0,0,.22); }
-.wish-panel[hidden], .back-button[hidden], .intro[hidden] { display: none; }
-.wish-panel h2 { margin: 0 0 15px; color: #f1d8a9; font-family: 'Noto Serif SC', 'Songti SC', serif; font-size: 27px; font-weight: 400; }
-.wish-panel p:last-child { margin: 0; color: rgba(245,239,225,.82); font-family: 'Noto Serif SC', 'Songti SC', serif; font-size: 14px; line-height: 2; }
-.back-button { position: absolute; top: 88px; left: 42px; padding: 10px 15px; border: 1px solid rgba(241,231,210,.24); border-radius: 999px; color: var(--cream); background: rgba(12,22,30,.42); backdrop-filter: blur(12px); cursor: pointer; font-size: 11px; }
-.back-button:hover { background: rgba(12,22,30,.7); }
+.footer-note { position: absolute; left: 42px; bottom: 42px; color: rgba(241,231,210,.42); font-size: 9px; letter-spacing: .2em; pointer-events: none; }
+.wish-panel {
+  position: absolute; top: 50%; right: 8%; width: min(350px, 34vw); transform: translateY(-50%);
+  padding: 30px 32px; border: 1px solid rgba(241,231,210,.2);
+  background: rgba(14,25,31,.82); backdrop-filter: blur(18px); box-shadow: 0 20px 70px rgba(0,0,0,.22);
+}
+.wish-panel[hidden], .back-button[hidden], .intro[hidden], .dialog-panel[hidden], .toast[hidden] { display: none; }
+.wish-panel h2, .dialog-panel h2 { margin: 0 0 15px; color: #f1d8a9; font-family: 'Noto Serif SC', 'Songti SC', serif; font-size: 25px; font-weight: 400; }
+.wish-panel p:last-of-type { margin: 0; color: rgba(245,239,225,.86); font-family: 'Noto Serif SC', 'Songti SC', serif; font-size: 14px; line-height: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wish-sender { margin: 18px 0 0; color: var(--gold); font-size: 11px; text-align: right; }
+.back-button { position: absolute; top: 88px; left: 42px; z-index: 3; padding: 10px 15px; border: 1px solid rgba(241,231,210,.24); border-radius: 999px; color: var(--cream); background: rgba(12,22,30,.62); backdrop-filter: blur(12px); cursor: pointer; font-size: 11px; }
+.back-button:hover { background: rgba(12,22,30,.85); }
+.dialog-panel {
+  position: absolute; z-index: 5; top: 50%; left: 50%; width: min(430px, calc(100vw - 36px));
+  max-height: min(82vh, 760px); overflow-y: auto; transform: translate(-50%, -50%);
+  padding: 30px; border: 1px solid rgba(241,231,210,.2); border-radius: 18px;
+  background: rgba(14,25,31,.94); backdrop-filter: blur(22px); box-shadow: 0 24px 90px rgba(0,0,0,.42);
+}
+.dialog-panel .eyebrow { margin-bottom: 12px; }
+.dialog-panel h2 { font-size: 24px; }
+.dialog-close { position: absolute; top: 13px; right: 15px; width: 32px; height: 32px; border: 0; color: var(--cream); background: transparent; font-size: 25px; line-height: 1; }
+.dialog-panel form { display: grid; gap: 15px; }
+.dialog-panel label { display: grid; gap: 7px; color: rgba(241,231,210,.85); font-size: 11px; letter-spacing: .04em; }
+.dialog-panel input, .dialog-panel textarea, .dialog-panel select {
+  width: 100%; min-width: 0; border: 1px solid rgba(241,231,210,.2); border-radius: 9px;
+  padding: 11px 12px; color: var(--cream); background: rgba(255,255,255,.06); outline: none; font-size: 13px;
+}
+.dialog-panel input:focus, .dialog-panel textarea:focus, .dialog-panel select:focus { border-color: rgba(217,183,120,.8); }
+.dialog-panel select option { color: #202a2d; background: #f1e7d2; }
+.dialog-panel textarea { resize: vertical; min-height: 110px; line-height: 1.7; }
+.dialog-panel .primary-button { justify-self: start; margin-top: 4px; }
+.form-note { color: rgba(241,231,210,.58); font-size: 11px; line-height: 1.8; }
+.wide-panel { width: min(560px, calc(100vw - 36px)); }
+.link-field { margin: 15px 0; }
+.link-field > label { display: block; margin-bottom: 7px; }
+.link-field > div { display: flex; gap: 8px; }
+.link-field button { flex: 0 0 auto; padding: 0 13px; border: 1px solid rgba(241,231,210,.25); border-radius: 8px; color: var(--cream); background: rgba(255,255,255,.08); }
+.manage-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0; }
+.dialog-panel .toggle-label { display: flex; align-items: center; grid-template-columns: auto 1fr; gap: 8px; }
+.toggle-label input { width: auto; accent-color: var(--gold); }
+.manage-wishes { display: grid; gap: 8px; }
+.manage-wish { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px; border: 1px solid rgba(241,231,210,.12); border-radius: 10px; background: rgba(255,255,255,.035); }
+.manage-wish span { min-width: 0; color: rgba(241,231,210,.85); font-size: 12px; overflow-wrap: anywhere; }
+.manage-wish button { flex: 0 0 auto; border: 1px solid rgba(241,231,210,.2); border-radius: 999px; padding: 7px 10px; color: var(--cream); background: transparent; font-size: 10px; }
+.toast { position: absolute; z-index: 10; left: 50%; bottom: 100px; transform: translateX(-50%); max-width: calc(100vw - 36px); padding: 12px 17px; border: 1px solid rgba(241,231,210,.2); border-radius: 999px; color: var(--cream); background: rgba(14,25,31,.94); font-size: 12px; text-align: center; }
 @media (max-width: 700px) {
   .topbar { padding: 22px; }
   .topbar-note { display: none; }
-  .intro { left: 22px; top: 17%; width: min(310px, 82vw); }
+  .intro { left: 22px; top: 16%; width: min(320px, 82vw); }
   .intro h1 { font-size: clamp(28px, 8vw, 38px); }
   .intro-copy { margin: 12px 0 16px; font-size: 12px; }
-  .scene-switcher { right: 16px; bottom: 20px; left: 16px; justify-content: center; gap: 3px; }
-  .motion-control { right: 16px; bottom: 78px; width: 168px; }
+  .intro-actions { margin-top: 18px; }
+  .scene-switcher { right: 16px; bottom: 16px; left: 16px; justify-content: center; gap: 3px; }
+  .motion-control { right: 16px; bottom: 68px; width: 168px; }
   .scene-button { padding: 9px 12px; font-size: 10px; }
   .footer-note { left: 22px; bottom: 78px; font-size: 8px; }
-  .wish-panel { left: 22px; right: 22px; top: 50%; width: auto; padding: 22px; }
+  .wish-panel { left: 18px; right: 18px; top: auto; bottom: 88px; width: auto; transform: none; padding: 20px; }
   .back-button { top: 72px; left: 22px; }
+  .dialog-panel { padding: 25px 21px; max-height: 78vh; }
 }
 @media (max-width: 380px) {
   .scene-button { padding: 9px 8px; font-size: 9px; }
   .footer-note { letter-spacing: .12em; }
+  .primary-button, .secondary-button { padding: 0 14px; }
 }
