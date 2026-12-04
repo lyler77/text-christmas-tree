@@ -797,21 +797,34 @@ const viewAngle = Math.atan2(viewDir.z, viewDir.x);
 const envelopeTierTargets = [1, 2.8, 4.6, 6.4, 8.5];
 const envelopeAngleOffsets = [-0.68, -0.34, 0, 0.34, 0.68];
 const envelopeAnchors = [];
+const envelopeSurfaceOffsets = [];
 const availableEnvelopeAnchors = branchTipAnchors.filter(anchor => anchor.kind === 'primary' && anchor.tier > 0);
 const envelopeVisibilityRay = new THREE.Raycaster();
-function envelopeAnchorVisible(anchor, scale) {
+function envelopeAnchorVisible(anchor, scale, radialOffset) {
   const normal = crownSurfaceNormal(anchor.position.y, anchor.radial);
-  const point = anchor.position.clone().add(normal.multiplyScalar(0.84 + (1 - scale) * 0.08));
-  point.y -= 0.72 * scale;
+  const center = anchor.position.clone().add(normal.multiplyScalar(radialOffset));
+  center.y -= 0.72 * scale;
+  const faceDir = anchor.radial.dot(viewDir) > 0.45 ? viewDir : anchor.radial;
+  const horizontal = new THREE.Vector3(faceDir.z, 0, -faceDir.x).normalize();
   treeGroup.updateMatrixWorld(true);
-  const worldPoint = treeGroup.localToWorld(point.clone());
   const origin = camera.getWorldPosition(new THREE.Vector3());
-  const ray = worldPoint.clone().sub(origin);
-  const distance = ray.length();
-  envelopeVisibilityRay.set(origin, ray.normalize());
-  envelopeVisibilityRay.near = 0.05;
-  envelopeVisibilityRay.far = Math.max(0.05, distance - 0.18);
-  return envelopeVisibilityRay.intersectObject(branchMesh, false).length === 0;
+  let blocked = 0;
+  // Nine samples approximate the visible paper face; at most two may be occluded.
+  for (const y of [-0.25, 0, 0.25]) {
+    for (const x of [-0.34, 0, 0.34]) {
+      const localPoint = center.clone()
+        .add(horizontal.clone().multiplyScalar(x * scale))
+        .add(new THREE.Vector3(0, y * scale, 0));
+      const worldPoint = treeGroup.localToWorld(localPoint);
+      const ray = worldPoint.clone().sub(origin);
+      const distance = ray.length();
+      envelopeVisibilityRay.set(origin, ray.normalize());
+      envelopeVisibilityRay.near = 0.05;
+      envelopeVisibilityRay.far = Math.max(0.05, distance - 0.16);
+      if (envelopeVisibilityRay.intersectObject(branchMesh, false).length) blocked++;
+    }
+  }
+  return blocked <= 2;
 }
 function envelopeScaleForTier(tier) {
   return THREE.MathUtils.clamp(0.98 - (tier / 9) * 0.34, 0.62, 0.98);
@@ -838,19 +851,24 @@ for (let slot = 0; slot < 24; slot++) {
       ? Math.abs(anchor.tier - targetTier) * 1.15 + Math.abs(delta) * 2.4 + (1 - facing) * 2.2
       : Math.abs(anchor.tier - targetTier) * 0.72 + Math.abs(delta) * 0.9 + (1 - Math.abs(facing)) * 0.12)
       + spacingPenalty;
-    return { anchor, score, facing, scale, point: surfacePoint };
+    return { anchor, score, facing, scale, point: surfacePoint, radialOffset: 0.84 + (1 - scale) * 0.08 };
   }).filter(entry => slot >= 5 || entry.facing > 0.45).sort((a, b) => a.score - b.score);
-  let chosenEntry = candidates.find(entry => {
-    if (slot < 5 && !envelopeAnchorVisible(entry.anchor, entry.scale)) return false;
-    return !selectedEnvelopeAnchors.some(prior => {
-      const dy = Math.abs(prior.point.y - entry.point.y);
-      const angular = Math.abs(Math.atan2(Math.sin(prior.anchor.angle - entry.anchor.angle), Math.cos(prior.anchor.angle - entry.anchor.angle)));
-      return dy < 0.62 && angular < 0.30;
-    });
+  let chosenEntry = null;
+  const spacingAllows = entry => !selectedEnvelopeAnchors.some(prior => {
+    const dy = Math.abs(prior.point.y - entry.point.y);
+    const angular = Math.abs(Math.atan2(Math.sin(prior.anchor.angle - entry.anchor.angle), Math.cos(prior.anchor.angle - entry.anchor.angle)));
+    return dy < 0.62 && angular < 0.30;
   });
-  if (!chosenEntry) chosenEntry = candidates[0];
+  for (const offset of [0.84, 1.08, 1.34]) {
+    chosenEntry = candidates.find(entry => spacingAllows(entry) && (
+      slot >= 5 || envelopeAnchorVisible(entry.anchor, entry.scale, offset)
+    ));
+    if (chosenEntry) { chosenEntry.radialOffset = offset; break; }
+  }
+  if (!chosenEntry) chosenEntry = candidates.find(spacingAllows) || candidates[0];
   if (!chosenEntry) break;
   envelopeAnchors[slot] = chosenEntry.anchor;
+  envelopeSurfaceOffsets[slot] = chosenEntry.radialOffset;
   selectedEnvelopeAnchors.push(chosenEntry);
   availableEnvelopeAnchors.splice(availableEnvelopeAnchors.indexOf(chosenEntry.anchor), 1);
 }
@@ -873,7 +891,8 @@ function createEnvelope(data) {
   const faceDir = slot < 5 ? viewDir.clone() : anchor.radial.clone();
   const outward = crownSurfaceNormal(anchor.position.y, anchor.radial);
   const group = new THREE.Group();
-  group.position.copy(anchor.position).add(outward.clone().multiplyScalar(0.84 + (1 - scale) * 0.08));
+  const surfaceOffset = envelopeSurfaceOffsets[slot] ?? (0.84 + (1 - scale) * 0.08);
+  group.position.copy(anchor.position).add(outward.clone().multiplyScalar(surfaceOffset));
   group.position.y -= 0.72 * scale;
   group.scale.setScalar(scale);
   group.renderOrder = 5;
