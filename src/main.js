@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './style.css';
 import { treeApi, readEntryContext, buildTreeUrl, buildCredentialUrl } from './api.js';
-import { treeApi, readEntryContext, buildTreeUrl, buildCredentialUrl } from './api.js';
 
 const mount = document.querySelector('#scene');
 const scene = new THREE.Scene();
@@ -596,7 +595,6 @@ const pointer = new THREE.Vector2();
 
 const envelopeItems = [];
 const envelopeColors = [0x9f3e36, 0xc6a064, 0x315b50, 0x7c6688, 0xb7a17b];
-const envelopeWishes = [];
 function makeLetterTexture(titleText, bodyText) {
   const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 640;
   const ctx = canvas.getContext('2d');
