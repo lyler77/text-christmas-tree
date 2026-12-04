@@ -786,6 +786,7 @@ function createEnvelope(data) {
     const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p[0], p[1], p[2])));
     const twig = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.012, 5, false), foregroundTwigMat);
     twig.castShadow = true;
+    twig.userData.blocksEnvelopeHit = true;
     group.add(twig);
     for (let n = 0; n < 9; n++) {
       const t = 0.12 + n * 0.095;
@@ -797,6 +798,7 @@ function createEnvelope(data) {
         needle.quaternion.setFromUnitVectors(axisY, dir);
         needle.scale.set(0.62, 0.72 + seeded(seed + n) * 0.28, 0.62);
         needle.castShadow = true;
+        needle.userData.blocksEnvelopeHit = true;
         group.add(needle);
       }
     }
@@ -911,7 +913,7 @@ function hitEnvelope(event, item = null) {
   // must belong to the envelope, otherwise branches/needles are occluding it.
   const hits = raycaster.intersectObject(treeGroup, true);
   const nearest = hits.find(hit => hit.object.visible && hit.object.material?.visible !== false);
-  if (!nearest) return [];
+  if (!nearest || nearest.object.userData.blocksEnvelopeHit) return [];
   let owner = null;
   let node = nearest.object;
   while (node && node !== treeGroup) {
