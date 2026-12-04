@@ -133,11 +133,11 @@ function addNeedleSpray(start, end, radial, tangent, seed, slot) {
 
 // Layered spruce architecture: a slim continuous trunk, broad primary boughs,
 // abundant secondary branches, then fine tertiary sprays carrying the needles.
-for (let tier = 0; tier < 9; tier++) {
-  const y = 1.72 + tier * 0.70;
-  const tierProgress = tier / 8;
-  const crownRadius = 2.78 * Math.pow(1 - tierProgress * 0.96, 0.82);
-  const armCount = tier < 2 ? 13 : 12;
+for (let tier = 0; tier < 10; tier++) {
+  const y = 1.42 + tier * 0.62;
+  const tierProgress = tier / 9;
+  const crownRadius = 2.98 * Math.pow(1 - tierProgress * 0.96, 0.78);
+  const armCount = tier < 2 ? 14 : 13;
   for (let arm = 0; arm < armCount; arm++) {
     const seed = tier * 101 + arm * 23;
     const angle = arm / armCount * Math.PI * 2 + tier * 0.31 + (seeded(seed) - 0.5) * 0.16;
@@ -154,7 +154,7 @@ for (let tier = 0; tier < 9; tier++) {
     treeGroup.add(mainWood);
 
     // Secondary branches are clearly visible as separate offshoots from each primary bough.
-    const secondaryCount = 9;
+    const secondaryCount = 10;
     for (let twig = 0; twig < secondaryCount; twig++) {
       const t = 0.16 + twig * 0.085;
       const anchor = mainCurve.getPoint(t);
@@ -213,7 +213,7 @@ needleMeshes.forEach((mesh, i) => {
 const gold = new THREE.MeshStandardMaterial({ color: 0xe6bd73, metalness: 0.72, roughness: 0.24, emissive: 0x4a2b0b, emissiveIntensity: 0.24 });
 const ruby = new THREE.MeshStandardMaterial({ color: 0xa83d38, metalness: 0.38, roughness: 0.22 });
 const pearl = new THREE.MeshStandardMaterial({ color: 0xe8dfc8, metalness: 0.25, roughness: 0.2 });
-const baubleGeo = new THREE.SphereGeometry(0.13, 18, 14);
+const baubleGeo = new THREE.SphereGeometry(0.105, 18, 14);
 const baubles = [];
 // Ornaments are attached to actual secondary-branch tips, not scattered on an imaginary cone.
 const ornamentAnchors = branchTipAnchors.filter((anchor, index) => index % 5 === 0 && anchor.tier > 0);
@@ -228,7 +228,7 @@ for (let i = 0; i < Math.min(58, ornamentAnchors.length); i++) {
 
 // The garland follows the outer secondary-branch tips instead of an imaginary cone.
 const garlandPoints = [];
-for (let tier = 0; tier < 9; tier++) {
+for (let tier = 0; tier < 10; tier++) {
   const tierAnchors = branchTipAnchors
     .filter(anchor => anchor.tier === tier)
     .sort((a, b) => a.angle - b.angle);
@@ -247,7 +247,7 @@ const garland = new THREE.Mesh(
 treeGroup.add(garland);
 const bulbGeo = new THREE.SphereGeometry(0.060, 12, 10);
 const bulbMat = new THREE.MeshStandardMaterial({
-  color: 0xffedc2, emissive: 0xffa52f, emissiveIntensity: 4.2,
+  color: 0xffedc2, emissive: 0xffa52f, emissiveIntensity: 2.4,
   roughness: 0.22, metalness: 0.05
 });
 const glowCanvas = document.createElement('canvas');
@@ -259,7 +259,7 @@ glowGradient.addColorStop(0.20, 'rgba(255,190,95,0.30)');
 glowGradient.addColorStop(1, 'rgba(255,170,70,0)');
 glowCtx.fillStyle = glowGradient; glowCtx.fillRect(0, 0, 128, 128);
 const glowTexture = new THREE.CanvasTexture(glowCanvas);
-const glowMaterial = new THREE.SpriteMaterial({ map: glowTexture, color: 0xffd28a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.86 });
+const glowMaterial = new THREE.SpriteMaterial({ map: glowTexture, color: 0xffd28a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.58 });
 const bulbSprites = [];
 const bulbMeshes = [];
 const tinyBulbs = [];
@@ -283,7 +283,7 @@ for (let i = 0; i < 110; i += 2) {
   halo.position.copy(p); halo.scale.set(0.58, 0.58, 1);
   treeGroup.add(halo); bulbSprites.push(halo);
   if (i % 12 === 0) {
-    const point = new THREE.PointLight(0xffc477, 3.2, 3.4, 2);
+    const point = new THREE.PointLight(0xffc477, 1.55, 2.8, 2);
     point.position.copy(p); treeGroup.add(point); garlandLights.push(point);
   }
 }
@@ -629,13 +629,13 @@ function makeFold(points, material, z) {
 // shell; later slots are distributed around the remaining crown.
 const viewDir = new THREE.Vector3(camera.position.x, 0, camera.position.z).normalize();
 const viewAngle = Math.atan2(viewDir.z, viewDir.x);
-const envelopeTierTargets = [1, 2.7, 4.4, 6.1, 7.7];
+const envelopeTierTargets = [1, 2.8, 4.6, 6.4, 8.5];
 const envelopeAngleOffsets = [-0.68, -0.34, 0, 0.34, 0.68];
 const envelopeAnchors = [];
 const availableEnvelopeAnchors = branchTipAnchors
   .filter(anchor => anchor.tier > 0 && anchor.position.length() > 1.15);
 for (let slot = 0; slot < 24; slot++) {
-  const targetTier = slot < 5 ? envelopeTierTargets[slot] : 1 + ((slot * 5) % 8);
+  const targetTier = slot < 5 ? envelopeTierTargets[slot] : 1 + ((slot * 5) % 9);
   const targetAngle = slot < 5
     ? viewAngle + envelopeAngleOffsets[slot]
     : viewAngle + ((slot - 4) / 19) * Math.PI * 2;
@@ -664,48 +664,155 @@ function createEnvelope(data) {
   const slot = Number(data.branchSlot);
   const anchor = envelopeAnchors[slot];
   if (!anchor || envelopeItems.some(item => item.index === slot)) return null;
+
+  // The envelope hangs below a real secondary-branch tip instead of floating
+  // outside the crown. Local +Z is the camera-facing side of the paper.
   const faceDir = slot < 5 ? viewDir : anchor.radial;
   const group = new THREE.Group();
-  group.position.copy(anchor.position).add(faceDir.clone().multiplyScalar(slot < 5 ? 0.78 : 0.56));
-  group.position.y = anchor.position.y - 0.12;
+  group.position.copy(anchor.position).add(faceDir.clone().multiplyScalar(0.38));
+  group.position.y -= 0.34;
   group.rotation.y = Math.atan2(faceDir.x, faceDir.z);
+
+  const cordMat = new THREE.MeshStandardMaterial({
+    color: 0xd8c39a, roughness: 0.88, metalness: 0.02
+  });
   const cordCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.17, 0.31, 0.035),
-    new THREE.Vector3(-0.19, 0.48, -0.48),
-    new THREE.Vector3(-0.16, 0.68, -0.66),
-    new THREE.Vector3(0, 0.73, -0.78),
-    new THREE.Vector3(0.16, 0.68, -0.66),
-    new THREE.Vector3(0.19, 0.48, -0.48),
-    new THREE.Vector3(0.17, 0.31, 0.035)
+    new THREE.Vector3(0, 0.34, -0.36),
+    new THREE.Vector3(-0.015, 0.51, -0.30),
+    new THREE.Vector3(-0.12, 0.59, -0.12),
+    new THREE.Vector3(-0.15, 0.48, 0.015),
+    new THREE.Vector3(0, 0.43, 0.055),
+    new THREE.Vector3(0.15, 0.48, 0.015),
+    new THREE.Vector3(0.12, 0.59, -0.12),
+    new THREE.Vector3(0.015, 0.51, -0.30),
+    new THREE.Vector3(0, 0.34, -0.36)
   ]);
-  const cord = new THREE.Mesh(new THREE.TubeGeometry(cordCurve, 18, 0.018, 6, false), new THREE.MeshStandardMaterial({ color: 0xd8bd82, metalness: 0.55, roughness: 0.35 }));
+  const cord = new THREE.Mesh(new THREE.TubeGeometry(cordCurve, 36, 0.009, 6, false), cordMat);
+  cord.castShadow = true;
   group.add(cord);
+
+  // A tiny wooden pinch clip gives the cord a visible, believable attachment point.
+  const clip = new THREE.Group();
+  clip.position.set(0, 0.34, -0.34);
+  const clipWood = new THREE.MeshStandardMaterial({ color: 0x9b7048, roughness: 0.86 });
+  const clipBody = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.055, 0.075), clipWood);
+  clipBody.castShadow = true;
+  clip.add(clipBody);
+  const clipJaw = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.018, 0.09), new THREE.MeshStandardMaterial({ color: 0xc49a68, roughness: 0.82 }));
+  clipJaw.position.y = -0.035;
+  clip.add(clipJaw);
+  group.add(clip);
+
   const envelopeMat = new THREE.MeshStandardMaterial({
     color: envelopeStyleColors[data.envelopeStyle] || envelopeStyleColors['classic-red'],
-    roughness: 0.72,
-    side: THREE.DoubleSide
+    roughness: 0.94, metalness: 0, side: THREE.DoubleSide
   });
-  const backing = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.68, 0.075), envelopeMat);
-  backing.castShadow = true; backing.receiveShadow = true; group.add(backing);
-  const letterMat = new THREE.MeshStandardMaterial({
-    map: makeLetterTexture(data.senderName || '一封祝福', data.content || '这封信还没有向你开放拆阅。'),
-    roughness: 0.95,
-    side: THREE.DoubleSide
-  });
-  const letter = new THREE.Mesh(new THREE.PlaneGeometry(1.30, 1.62), letterMat);
-  letter.position.set(0, -0.18, 0.105);
-  letter.visible = false;
-  group.add(letter);
+  const paperBack = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.70, 8, 6), envelopeMat);
+  paperBack.position.z = -0.018;
+  paperBack.castShadow = true;
+  paperBack.receiveShadow = true;
+  group.add(paperBack);
+
+  // A subdivided sheet with a slight lower-edge sag and curled corners.
+  const paperGeometry = new THREE.PlaneGeometry(0.92, 0.68, 12, 10);
+  const paperPositions = paperGeometry.attributes.position;
+  for (let i = 0; i < paperPositions.count; i++) {
+    const x = paperPositions.getX(i);
+    const y = paperPositions.getY(i);
+    const nx = x / 0.46;
+    const ny = (0.34 - y) / 0.68;
+    const cornerCurl = Math.pow(Math.abs(nx), 2.2) * 0.035;
+    const gravitySag = Math.max(0, ny) * (1 - Math.abs(nx)) * 0.042;
+    paperPositions.setZ(i, 0.018 + cornerCurl + gravitySag);
+    paperPositions.setY(i, y - gravitySag * 0.22);
+  }
+  paperGeometry.computeVertexNormals();
+  const paper = new THREE.Mesh(paperGeometry, envelopeMat);
+  paper.castShadow = true;
+  paper.receiveShadow = true;
+  group.add(paper);
+
+  const makeFold = (points, material, z) => {
+    const shape = new THREE.Shape();
+    shape.moveTo(points[0][0], points[0][1]);
+    for (let i = 1; i < points.length; i++) shape.lineTo(points[i][0], points[i][1]);
+    shape.closePath();
+    const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), material);
+    mesh.position.z = z;
+    mesh.material.side = THREE.DoubleSide;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  };
   group.add(
-    makeFold([[-0.46,0.31],[0,0.02],[-0.46,-0.31]], envelopeMat, 0.052),
-    makeFold([[0.46,0.31],[0,-0.02],[0.46,-0.31]], envelopeMat, 0.053),
-    makeFold([[-0.46,-0.31],[0,-0.02],[0.46,-0.31]], envelopeMat, 0.058)
+    makeFold([[-0.46,0.31],[0,0.015],[-0.46,-0.31]], envelopeMat, 0.047),
+    makeFold([[0.46,0.31],[0,-0.015],[0.46,-0.31]], envelopeMat, 0.048),
+    makeFold([[-0.46,-0.31],[0,-0.045],[0.46,-0.31]], envelopeMat, 0.052)
   );
-  const flapPivot = new THREE.Group(); flapPivot.position.set(0, 0.31, 0.075);
+
+  const flapPivot = new THREE.Group();
+  flapPivot.position.set(0, 0.31, 0.068);
   flapPivot.add(makeFold([[-0.46,0],[0.46,0],[0,-0.36]], envelopeMat, 0));
   group.add(flapPivot);
-  const seal = new THREE.Mesh(new THREE.SphereGeometry(0.075, 18, 12), new THREE.MeshStandardMaterial({ color: 0x8d302d, roughness: 0.5 }));
-  seal.scale.set(1, 0.82, 0.35); seal.position.set(0, 0.02, 0.085); group.add(seal);
+
+  // Raised wax seal: a softly irregular wax puck, a raised center and a small embossed star.
+  const waxMat = new THREE.MeshStandardMaterial({
+    color: 0x8e2927, roughness: 0.36, metalness: 0.02,
+    emissive: 0x260706, emissiveIntensity: 0.08
+  });
+  const seal = new THREE.Group();
+  seal.position.set(0, 0.015, 0.095);
+  const waxDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.073, 0.079, 0.032, 24), waxMat);
+  waxDisc.rotation.x = Math.PI / 2;
+  waxDisc.castShadow = true;
+  seal.add(waxDisc);
+  const waxHighlight = new THREE.Mesh(new THREE.SphereGeometry(0.057, 18, 12), waxMat);
+  waxHighlight.scale.set(1, 0.82, 0.32);
+  waxHighlight.position.z = 0.018;
+  seal.add(waxHighlight);
+  const waxStamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.026, 0), new THREE.MeshStandardMaterial({
+    color: 0xc66a55, roughness: 0.3, metalness: 0.02
+  }));
+  waxStamp.position.z = 0.043;
+  waxStamp.scale.set(0.72, 1.05, 0.32);
+  seal.add(waxStamp);
+  group.add(seal);
+
+  // A few foreground pine sprays overlap the paper edges. They belong to the
+  // envelope group so the depth-tested needles remain clickable as part of it.
+  const foregroundTwigMat = new THREE.MeshStandardMaterial({ color: 0x493b2b, roughness: 1 });
+  const foregroundNeedleMats = needleMats;
+  const addForegroundSprig = (points, seed) => {
+    const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+    const twig = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.012, 5, false), foregroundTwigMat);
+    twig.castShadow = true;
+    group.add(twig);
+    for (let n = 0; n < 9; n++) {
+      const t = 0.12 + n * 0.095;
+      const center = curve.getPoint(t);
+      for (let side = -1; side <= 1; side += 2) {
+        const dir = new THREE.Vector3(side * 0.72, -0.58 + seeded(seed + n * 3 + side) * 0.22, 0.35).normalize();
+        const needle = new THREE.Mesh(needleGeo, foregroundNeedleMats[(n + side + 3) % 3]);
+        needle.position.copy(center).add(dir.clone().multiplyScalar(0.075));
+        needle.quaternion.setFromUnitVectors(axisY, dir);
+        needle.scale.set(0.62, 0.72 + seeded(seed + n) * 0.28, 0.62);
+        needle.castShadow = true;
+        group.add(needle);
+      }
+    }
+  };
+  addForegroundSprig([[-0.55,0.29,0.12],[-0.39,0.20,0.18],[-0.22,0.08,0.20]], slot * 19 + 3);
+  addForegroundSprig([[0.55,-0.20,0.11],[0.39,-0.25,0.17],[0.22,-0.30,0.19]], slot * 23 + 7);
+
+  const letterMat = new THREE.MeshStandardMaterial({
+    map: makeLetterTexture(data.senderName || '一封祝福', data.content || '这封信还没有向你开放拆阅。'),
+    roughness: 0.98, side: THREE.DoubleSide
+  });
+  const letter = new THREE.Mesh(new THREE.PlaneGeometry(1.30, 1.62, 4, 4), letterMat);
+  letter.position.set(0, -0.18, 0.115);
+  letter.visible = false;
+  group.add(letter);
+
   treeGroup.add(group);
   const item = { group, flapPivot, letter, seal, index: slot, data, opened: false, openProgress: 0 };
   envelopeItems.push(item);
@@ -1177,12 +1284,12 @@ function render() {
   star.rotation.y = Math.atan2(camera.position.x, camera.position.z) + Math.sin(elapsed * 0.24) * 0.08;
   baubles.forEach((b, i) => { b.rotation.y = Math.sin(elapsed * 0.5 + i) * 0.08; });
   garlandLights.forEach((light, i) => {
-    light.intensity = 1.7 + (Math.sin(elapsed * 2.1 + i * 1.73) + 1) * 0.65;
+    light.intensity = 0.8 + (Math.sin(elapsed * 2.1 + i * 1.73) + 1) * 0.38;
   });
   bulbMeshes.forEach((bulb, i) => {
     const phase = bulb.userData.twinklePhase;
     const pulse = 0.52 + (Math.sin(elapsed * 2.8 + phase) + 1) * 0.72;
-    bulb.material.emissiveIntensity = pulse * 3.0;
+    bulb.material.emissiveIntensity = pulse * 1.9;
   });
   tinyBulbs.forEach((bulb, i) => {
     const phase = bulb.userData.twinklePhase;
