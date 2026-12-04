@@ -874,6 +874,271 @@ function setEnvironment(name) {
 }
 environmentButtons.forEach(button => button.addEventListener('click', () => setEnvironment(button.dataset.scene)));
 
+// Application state and real API integration.
+const entryContext = readEntryContext();
+const createPanel = document.querySelector('#create-panel');
+const wishFormPanel = document.querySelector('#wish-form-panel');
+const linksPanel = document.querySelector('#links-panel');
+const managePanel = document.querySelector('#manage-panel');
+const createForm = document.querySelector('#create-tree-form');
+const wishForm = document.querySelector('#wish-form');
+const createButton = document.querySelector('#create-tree-button');
+const writeButton = document.querySelector('#write-wish-button');
+const treeModeSelect = document.querySelector('#tree-mode');
+const recipientField = document.querySelector('#recipient-field');
+const recipientInput = recipientField.querySelector('input');
+const treeCaption = document.querySelector('#tree-caption');
+const introTitle = document.querySelector('#intro-title');
+const introCopy = document.querySelector('#intro-copy');
+const manageSummary = document.querySelector('#manage-summary');
+const manageWishes = document.querySelector('#manage-wishes');
+const acceptingToggle = document.querySelector('#accepting-toggle');
+const toast = document.querySelector('#toast');
+let currentTree = null;
+let currentWishes = [];
+let createdManageUrl = '';
+
+function showToast(messageText) {
+  toast.textContent = messageText;
+  toast.hidden = false;
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => { toast.hidden = true; }, 3200);
+}
+function showPanel(panel) {
+  for (const candidate of [createPanel, wishFormPanel, linksPanel, managePanel]) {
+    candidate.hidden = candidate !== panel;
+  }
+}
+function closePanels() {
+  for (const candidate of [createPanel, wishFormPanel, linksPanel, managePanel]) candidate.hidden = true;
+}
+function canReadWishes() {
+  return Boolean(currentTree && entryContext.token && (
+    entryContext.role === 'read' ||
+    (entryContext.role === 'manage' && currentTree.mode === 'collect')
+  ));
+}
+async function markWishRead(item) {
+  if (!canReadWishes() || !item.data?.id || item.data.isRead) return;
+  try {
+    await treeApi.markRead(entryContext.publicId, item.data.id, entryContext.token);
+    item.data.isRead = true;
+    const row = manageWishes.querySelector('[data-wish-id="' + item.data.id + '"]');
+    if (row) row.querySelector('.wish-status').textContent = '已拆阅';
+  } catch (error) {
+    showToast(error.message || '暂时无法更新拆阅状态');
+  }
+}
+function renderManageWishes(wishes) {
+  manageWishes.replaceChildren();
+  if (!wishes.length) {
+    const empty = document.createElement('p');
+    empty.className = 'form-note';
+    empty.textContent = '还没有收到祝福。';
+    manageWishes.append(empty);
+    return;
+  }
+  for (const wish of wishes) {
+    const row = document.createElement('div');
+    row.className = 'manage-wish';
+    row.dataset.wishId = wish.id;
+    const details = document.createElement('span');
+    details.textContent = (wish.senderName || '一位朋友') + ' · ' + (wish.isRead ? '已拆阅' : '尚未拆阅');
+    const status = document.createElement('small');
+    status.className = 'wish-status';
+    status.textContent = wish.isRead ? '已拆阅' : '未拆阅';
+    details.append(document.createElement('br'), status);
+    row.append(details);
+    if (currentTree?.mode === 'collect') {
+      const openButton = document.createElement('button');
+      openButton.type = 'button';
+      openButton.textContent = '拆阅';
+      openButton.addEventListener('click', () => {
+        managePanel.hidden = true;
+        const item = envelopeItems.find(entry => entry.data.id === wish.id);
+        if (item) selectEnvelope(item);
+      });
+      row.append(openButton);
+    }
+    const deleteButton = document.createElement('button');
+    deleteButton.type = 'button';
+    deleteButton.textContent = '删除';
+    deleteButton.addEventListener('click', async () => {
+      if (!window.confirm('确定删除这封祝福吗？')) return;
+      try {
+        await treeApi.deleteWish(entryContext.publicId, wish.id, entryContext.token);
+        await loadTree();
+        showToast('这封信已删除');
+      } catch (error) {
+        showToast(error.message);
+      }
+    });
+    row.append(deleteButton);
+    manageWishes.append(row);
+  }
+}
+async function loadTree() {
+  if (!entryContext.publicId) return;
+  try {
+    const publicResult = await treeApi.getPublic(entryContext.publicId);
+    currentTree = publicResult.tree;
+    let wishes = currentTree.wishes || [];
+
+    if (entryContext.role === 'manage' && entryContext.token) {
+      try {
+        const result = await treeApi.manage(entryContext.publicId, entryContext.token);
+        currentTree = result.tree;
+        wishes = result.wishes || [];
+        if (currentTree.mode === 'collect') {
+          const readable = await treeApi.read(entryContext.publicId, entryContext.token);
+          wishes = readable.wishes || [];
+        }
+      } catch (error) {
+        showToast(error.message || '管理链接无效或已失效');
+        entryContext.role = 'public';
+        entryContext.token = null;
+      }
+    } else if (entryContext.role === 'read' && entryContext.token) {
+      try {
+        const readable = await treeApi.read(entryContext.publicId, entryContext.token);
+        wishes = readable.wishes || [];
+      } catch (error) {
+        showToast(error.message || '阅读链接无效或已失效');
+        entryContext.role = 'public';
+        entryContext.token = null;
+      }
+    }
+
+    currentWishes = wishes;
+    setEnvelopeData(wishes);
+    setEnvironment(currentTree.theme || 'forest');
+    treeCaption.textContent = currentTree.title;
+    introTitle.textContent = currentTree.title;
+    introCopy.textContent = currentTree.mode === 'gift'
+      ? '这是一棵送给 ' + (currentTree.recipientName || '特别的人') + ' 的祝福树。'
+      : '环绕这棵树，找到一封写给你的祝福。';
+    createButton.hidden = true;
+    writeButton.hidden = !currentTree.acceptingWishes;
+    document.querySelector('#scene-hint').textContent = '拖动旋转 · 滚动缩放 · 点击信封';
+    if (entryContext.role === 'manage' && entryContext.token) {
+      manageSummary.textContent = currentTree.title + ' · ' + wishes.length + ' 封祝福';
+      acceptingToggle.checked = Boolean(currentTree.acceptingWishes);
+      renderManageWishes(wishes);
+      managePanel.hidden = false;
+    } else {
+      managePanel.hidden = true;
+    }
+  } catch (error) {
+    showToast(error.message || '无法加载这棵树，请检查分享链接');
+  }
+}
+
+createButton.addEventListener('click', () => showPanel(createPanel));
+writeButton.addEventListener('click', () => showPanel(wishFormPanel));
+document.querySelectorAll('[data-close]').forEach(button => {
+  button.addEventListener('click', () => {
+    const panel = document.getElementById(button.dataset.close);
+    if (panel) panel.hidden = true;
+  });
+});
+treeModeSelect.addEventListener('change', () => {
+  const isGift = treeModeSelect.value === 'gift';
+  recipientField.hidden = !isGift;
+  recipientInput.required = isGift;
+});
+createForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const submitButton = createForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  try {
+    const form = new FormData(createForm);
+    const result = await treeApi.create({
+      title: String(form.get('title') || '').trim(),
+      mode: String(form.get('mode')),
+      recipientName: String(form.get('recipientName') || '').trim(),
+      theme: String(form.get('theme'))
+    });
+    const tree = result.tree;
+    const publicUrl = buildTreeUrl(tree.publicId);
+    createdManageUrl = buildCredentialUrl(tree.publicId, 'manage', result.ownerToken);
+    document.querySelector('#public-link').value = publicUrl;
+    document.querySelector('#manage-link').value = createdManageUrl;
+    const readerField = document.querySelector('#reader-link-field');
+    if (tree.mode === 'gift') {
+      readerField.hidden = false;
+      document.querySelector('#reader-link').value = buildCredentialUrl(tree.publicId, 'read', result.readerToken);
+    } else {
+      readerField.hidden = true;
+      document.querySelector('#reader-link').value = '';
+    }
+    createPanel.hidden = true;
+    showPanel(linksPanel);
+  } catch (error) {
+    showToast(error.message || '创建失败，请稍后重试');
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+document.querySelectorAll('[data-copy]').forEach(button => {
+  button.addEventListener('click', async () => {
+    const input = document.getElementById(button.dataset.copy);
+    try {
+      await navigator.clipboard.writeText(input.value);
+      showToast('链接已复制');
+    } catch {
+      input.focus();
+      input.select();
+      const copied = document.execCommand('copy');
+      showToast(copied ? '链接已复制' : '请手动复制链接');
+    }
+  });
+});
+document.querySelector('#open-created-tree').addEventListener('click', () => {
+  if (createdManageUrl) window.location.href = createdManageUrl;
+});
+wishForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!entryContext.publicId) return;
+  const submitButton = wishForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  try {
+    const form = new FormData(wishForm);
+    await treeApi.createWish(entryContext.publicId, {
+      senderName: String(form.get('senderName') || '').trim(),
+      content: String(form.get('content') || '').trim(),
+      envelopeStyle: String(form.get('envelopeStyle'))
+    });
+    wishForm.reset();
+    wishFormPanel.hidden = true;
+    await loadTree();
+    showToast('祝福已挂到树上');
+  } catch (error) {
+    showToast(error.message || '提交失败，请稍后重试');
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+acceptingToggle.addEventListener('change', async () => {
+  if (!entryContext.token || !currentTree) return;
+  try {
+    await treeApi.updateSettings(entryContext.publicId, entryContext.token, acceptingToggle.checked);
+    currentTree.acceptingWishes = acceptingToggle.checked;
+    writeButton.hidden = !currentTree.acceptingWishes;
+    showToast(acceptingToggle.checked ? '已重新开放收信' : '已关闭收信');
+  } catch (error) {
+    acceptingToggle.checked = Boolean(currentTree.acceptingWishes);
+    showToast(error.message);
+  }
+});
+document.querySelector('#refresh-tree-button').addEventListener('click', loadTree);
+if (entryContext.publicId) {
+  createButton.hidden = true;
+  loadTree();
+} else {
+  writeButton.hidden = true;
+}
+
+
 const clock = new THREE.Clock();
 function render() {
   requestAnimationFrame(render);
