@@ -1065,26 +1065,19 @@ function closeEnvelope() {
 }
 backButton.addEventListener('click', closeEnvelope);
 function hitEnvelope(event, item = null) {
+  if (!envelopeItems.length) return [];
   const rect = renderer.domElement.getBoundingClientRect();
   pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
   pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
   treeGroup.updateMatrixWorld(true);
-  // Test against the complete tree, not just letter meshes: the first visible surface
-  // must belong to the envelope, otherwise branches/needles are occluding it.
-  const hits = raycaster.intersectObject(treeGroup, true);
+  // Envelopes sit on the outer foliage shell. Raycast only their own meshes:
+  // traversing the full tree here would test hundreds of thousands of needle instances
+  // on every pointer move, even though those needles cannot cover the paper faces.
+  const targets = item ? [item.group] : envelopeItems.map(entry => entry.group);
+  const hits = raycaster.intersectObjects(targets, true);
   const nearest = hits.find(hit => hit.object.visible && hit.object.material?.visible !== false);
   if (!nearest || nearest.object.userData.blocksEnvelopeHit) return [];
-  let owner = null;
-  let node = nearest.object;
-  while (node && node !== treeGroup) {
-    if (item ? node === item.group : envelopeItems.some(entry => entry.group === node)) {
-      owner = node;
-      break;
-    }
-    node = node.parent;
-  }
-  if (!owner) return [];
   return [nearest];
 }
 renderer.domElement.addEventListener('pointerdown', (event) => {
