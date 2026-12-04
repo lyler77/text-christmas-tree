@@ -932,7 +932,7 @@ function createEnvelope(data) {
       const t = 0.18 + n * 0.15;
       const center = curve.getPoint(t);
       const dir = new THREE.Vector3(side * 0.72, -0.36 + seeded(seed + n) * 0.16, 0.48).normalize();
-      const needle = new THREE.Mesh(needleGeo, foregroundNeedleMats[(n + 1) % 3]);
+      const needle = new THREE.Mesh(needleGeo, needleMats[(n + 1) % 3]);
       needle.position.copy(center).add(dir.clone().multiplyScalar(0.045));
       needle.quaternion.setFromUnitVectors(axisY, dir);
       needle.scale.set(0.34, 0.38 + seeded(seed + n) * 0.12, 0.34);
