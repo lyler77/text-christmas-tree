@@ -762,74 +762,97 @@ function createEnvelope(data) {
   const anchor = envelopeAnchors[slot];
   if (!anchor || envelopeItems.some(item => item.index === slot)) return null;
 
-  // The envelope hangs below a real secondary-branch tip instead of floating
-  // outside the crown. Local +Z is the camera-facing side of the paper.
-  const faceDir = slot < 5 ? viewDir : anchor.radial;
+  // Keep the complete envelope outside the foliage shell, with its face normal
+  // directed toward the camera for the initial front five.
+  const faceDir = slot < 5 ? viewDir.clone() : anchor.radial.clone();
+  const outward = faceDir.clone().multiplyScalar(0.82)
+    .add(anchor.radial.clone().multiplyScalar(0.14)).normalize();
   const group = new THREE.Group();
-  group.position.copy(anchor.position).add(faceDir.clone().multiplyScalar(0.38));
-  group.position.y -= 0.34;
-  group.rotation.y = Math.atan2(faceDir.x, faceDir.z);
+  group.position.copy(anchor.position).add(outward.clone().multiplyScalar(0.82));
+  group.position.y -= 0.72;
+  const faceRotation = Math.atan2(faceDir.x, faceDir.z);
+  group.rotation.y = faceRotation;
 
-  const cordMat = new THREE.MeshStandardMaterial({
-    color: 0x9f3034, roughness: 0.48, metalness: 0.08,
-    emissive: 0x240708, emissiveIntensity: 0.06
-  });
-  const cordCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0.34, -0.36),
-    new THREE.Vector3(-0.015, 0.51, -0.30),
-    new THREE.Vector3(-0.12, 0.59, -0.12),
-    new THREE.Vector3(-0.15, 0.48, 0.015),
-    new THREE.Vector3(0, 0.43, 0.055),
-    new THREE.Vector3(0.15, 0.48, 0.015),
-    new THREE.Vector3(0.12, 0.59, -0.12),
-    new THREE.Vector3(0.015, 0.51, -0.30),
-    new THREE.Vector3(0, 0.34, -0.36)
-  ]);
-  const cord = new THREE.Mesh(new THREE.TubeGeometry(cordCurve, 36, 0.009, 6, false), cordMat);
+  // Convert the actual branch tip into envelope-local coordinates: the cord
+  // begins at this point, making the branch the visible load-bearing support.
+  const branchTie = anchor.position.clone().sub(group.position);
+  branchTie.applyAxisAngle(new THREE.Vector3(0, 1, 0), -faceRotation);
+  const cordMat = new THREE.MeshStandardMaterial({ color: 0xa52e35, roughness: 0.72, metalness: 0.015 });
+  const cordPoints = [
+    branchTie.clone(),
+    branchTie.clone().lerp(new THREE.Vector3(0.02, 0.62, -0.58), 0.34).add(new THREE.Vector3(0.015, -0.012, 0.025)),
+    new THREE.Vector3(0.018, 0.54, -0.34),
+    new THREE.Vector3(-0.012, 0.43, -0.12),
+    new THREE.Vector3(0, 0.365, 0.055)
+  ];
+  const cordCurve = new THREE.CatmullRomCurve3(cordPoints, false, 'centripetal', 0.45);
+  const cord = new THREE.Mesh(new THREE.TubeGeometry(cordCurve, 42, 0.009, 7, false), cordMat);
   cord.castShadow = true;
   group.add(cord);
 
-  // A tiny wooden pinch clip gives the cord a visible, believable attachment point.
-  const clip = new THREE.Group();
-  clip.position.set(0, 0.34, 0.078);
-  const clipWood = new THREE.MeshStandardMaterial({ color: 0x9b7048, roughness: 0.86 });
-  const clipBody = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.055, 0.075), clipWood);
-  clipBody.castShadow = true;
-  clip.add(clipBody);
-  const clipJaw = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.018, 0.09), new THREE.MeshStandardMaterial({ color: 0xc49a68, roughness: 0.82 }));
-  clipJaw.position.y = -0.035;
-  clip.add(clipJaw);
-  group.add(clip);
+  // Small loop and knot wrap the red cord around the real branch tip.
+  const loopPoints = [];
+  for (let i = 0; i <= 24; i++) {
+    const a = i / 24 * Math.PI * 2;
+    loopPoints.push(new THREE.Vector3(
+      branchTie.x + Math.cos(a) * 0.042,
+      branchTie.y + Math.sin(a) * 0.027,
+      branchTie.z + Math.sin(a) * 0.018
+    ));
+  }
+  const branchLoop = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loopPoints), 36, 0.007, 6, false),
+    cordMat
+  );
+  branchLoop.castShadow = true;
+  group.add(branchLoop);
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), cordMat);
+  knot.position.copy(branchTie);
+  knot.castShadow = true;
+  group.add(knot);
 
-  const envelopeMat = new THREE.MeshStandardMaterial({
+  // Thin paper: crisp silhouette, restrained humidity buckling and a slight
+  // pull at the top edge where the cord transfers the envelope's weight.
+  const envelopeMat = new THREE.MeshPhysicalMaterial({
     color: envelopeStyleColors[data.envelopeStyle] || envelopeStyleColors['classic-red'],
-    roughness: 0.94, metalness: 0, side: THREE.DoubleSide
+    roughness: 0.82, metalness: 0, side: THREE.DoubleSide,
+    sheen: 0.22, sheenRoughness: 0.82, clearcoat: 0.04
   });
-  const paperBack = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.70, 8, 6), envelopeMat);
-  paperBack.position.z = -0.018;
-  paperBack.castShadow = true;
-  paperBack.receiveShadow = true;
-  group.add(paperBack);
-
-  // A subdivided sheet with a slight lower-edge sag and curled corners.
-  const paperGeometry = new THREE.PlaneGeometry(0.92, 0.68, 12, 10);
+  const paperGeometry = new THREE.PlaneGeometry(0.94, 0.70, 18, 14);
   const paperPositions = paperGeometry.attributes.position;
   for (let i = 0; i < paperPositions.count; i++) {
     const x = paperPositions.getX(i);
     const y = paperPositions.getY(i);
-    const nx = x / 0.46;
-    const ny = (0.34 - y) / 0.68;
-    const cornerCurl = Math.pow(Math.abs(nx), 2.15) * 0.058;
-    const gravitySag = Math.max(0, ny) * (1 - Math.abs(nx)) * 0.092;
-    const softFold = Math.sin((nx + 1) * Math.PI * 1.35) * Math.max(0, ny) * 0.012;
-    paperPositions.setZ(i, 0.018 + cornerCurl + gravitySag + softFold);
-    paperPositions.setY(i, y - gravitySag * 0.42);
+    const nx = x / 0.47;
+    const ny = (0.35 - y) / 0.70;
+    const edgeCurl = Math.pow(Math.abs(nx), 2.5) * 0.026;
+    const bottomTurn = Math.max(0, ny) * (0.018 + 0.018 * Math.abs(nx));
+    const humidityWave = Math.sin(nx * Math.PI * 2.1 + ny * 1.3) * 0.0045;
+    const topTension = Math.max(0, (y - 0.25) / 0.10) * (1 - Math.abs(nx)) * 0.018;
+    paperPositions.setZ(i, 0.012 + edgeCurl + bottomTurn + humidityWave + topTension);
+    paperPositions.setY(i, y + topTension - bottomTurn * 0.18);
   }
   paperGeometry.computeVertexNormals();
   const paper = new THREE.Mesh(paperGeometry, envelopeMat);
   paper.castShadow = true;
   paper.receiveShadow = true;
   group.add(paper);
+
+  // Fine perimeter edges provide a paper-thin side wall, not a cardboard slab.
+  const edgeMat = new THREE.MeshStandardMaterial({
+    color: envelopeStyleColors[data.envelopeStyle] || envelopeStyleColors['classic-red'],
+    roughness: 0.9, side: THREE.DoubleSide
+  });
+  const edgeCurves = [
+    [[-0.47,-0.34,0.004],[-0.24,-0.355,0.008],[0,-0.36,0.01],[0.24,-0.355,0.008],[0.47,-0.34,0.004]],
+    [[-0.47,0.34,0.004],[-0.24,0.35,0.008],[0,0.355,0.01],[0.24,0.35,0.008],[0.47,0.34,0.004]]
+  ];
+  edgeCurves.forEach(points => {
+    const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+    const edge = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.0045, 5, false), edgeMat);
+    edge.castShadow = true;
+    group.add(edge);
+  });
 
   const makeFold = (points, material, z) => {
     const shape = new THREE.Shape();
@@ -844,71 +867,82 @@ function createEnvelope(data) {
     return mesh;
   };
   group.add(
-    makeFold([[-0.46,0.31],[0,0.015],[-0.46,-0.31]], envelopeMat, 0.047),
-    makeFold([[0.46,0.31],[0,-0.015],[0.46,-0.31]], envelopeMat, 0.048),
-    makeFold([[-0.46,-0.31],[0,-0.045],[0.46,-0.31]], envelopeMat, 0.052)
+    makeFold([[-0.47,0.32],[0,0.015],[-0.47,-0.32]], envelopeMat, 0.026),
+    makeFold([[0.47,0.32],[0,-0.015],[0.47,-0.32]], envelopeMat, 0.027),
+    makeFold([[-0.47,-0.32],[0,-0.045],[0.47,-0.32]], envelopeMat, 0.031)
   );
 
   const flapPivot = new THREE.Group();
-  flapPivot.position.set(0, 0.31, 0.068);
-  flapPivot.add(makeFold([[-0.46,0],[0.46,0],[0,-0.36]], envelopeMat, 0));
+  flapPivot.position.set(0, 0.35, 0.038);
+  flapPivot.add(makeFold([[-0.47,0],[0.47,0],[0,-0.34]], envelopeMat, 0));
   group.add(flapPivot);
 
-  // Raised wax seal: a softly irregular wax puck, a raised center and a small embossed star.
-  const waxMat = new THREE.MeshStandardMaterial({
-    color: 0x8e2927, roughness: 0.36, metalness: 0.02,
-    emissive: 0x260706, emissiveIntensity: 0.08
+  // The wooden pinch clip grips the top paper edge; the cord ends at its eyelet.
+  const clip = new THREE.Group();
+  clip.position.set(0, 0.355, 0.052);
+  const clipWood = new THREE.MeshStandardMaterial({ color: 0x9b7048, roughness: 0.78 });
+  const clipBody = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.045, 0.052), clipWood);
+  clipBody.castShadow = true;
+  clip.add(clipBody);
+  const clipJaw = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.012, 0.06), new THREE.MeshStandardMaterial({ color: 0xc49a68, roughness: 0.72 }));
+  clipJaw.position.y = -0.027;
+  clip.add(clipJaw);
+  const eyelet = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0045, 6, 14), new THREE.MeshStandardMaterial({ color: 0xc79a60, metalness: 0.42, roughness: 0.32 }));
+  eyelet.position.set(0, 0.027, 0.025);
+  clip.add(eyelet);
+  group.add(clip);
+
+  // Raised wax seal with rounded wax body, gloss and embossed relief.
+  const waxMat = new THREE.MeshPhysicalMaterial({
+    color: 0x8e2927, roughness: 0.3, metalness: 0.015,
+    clearcoat: 0.62, clearcoatRoughness: 0.22
   });
   const seal = new THREE.Group();
-  seal.position.set(0, 0.015, 0.095);
-  const waxDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.073, 0.079, 0.032, 24), waxMat);
+  seal.position.set(0, 0.005, 0.068);
+  const waxDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.073, 0.079, 0.034, 28), waxMat);
   waxDisc.rotation.x = Math.PI / 2;
   waxDisc.castShadow = true;
   seal.add(waxDisc);
-  const waxHighlight = new THREE.Mesh(new THREE.SphereGeometry(0.057, 18, 12), new THREE.MeshStandardMaterial({
-    color: 0xb34a40, roughness: 0.22, metalness: 0.03,
-    clearcoat: 0.72, clearcoatRoughness: 0.18
-  }));
-  waxHighlight.scale.set(1, 0.82, 0.32);
-  waxHighlight.position.z = 0.018;
+  const waxHighlight = new THREE.Mesh(new THREE.SphereGeometry(0.058, 20, 14), waxMat);
+  waxHighlight.scale.set(1, 0.84, 0.34);
+  waxHighlight.position.set(-0.018, 0.022, 0.022);
   waxHighlight.castShadow = true;
   seal.add(waxHighlight);
-  const waxStamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.026, 0), new THREE.MeshStandardMaterial({
-    color: 0xc66a55, roughness: 0.3, metalness: 0.02
+  const waxStamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.026, 1), new THREE.MeshStandardMaterial({
+    color: 0xc66a55, roughness: 0.28, metalness: 0.015
   }));
-  waxStamp.position.z = 0.043;
-  waxStamp.scale.set(0.72, 1.05, 0.32);
+  waxStamp.position.z = 0.044;
+  waxStamp.scale.set(0.72, 1.05, 0.36);
+  waxStamp.castShadow = true;
   seal.add(waxStamp);
   group.add(seal);
 
-  // A few foreground pine sprays overlap the paper edges. They belong to the
-  // envelope group so the depth-tested needles remain clickable as part of it.
+  // Only a few fine needle tips touch the two upper paper corners.
   const foregroundTwigMat = new THREE.MeshStandardMaterial({ color: 0x493b2b, roughness: 1 });
-  const foregroundNeedleMats = needleMats;
-  const addForegroundSprig = (points, seed) => {
-    const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(p[0], p[1], p[2])));
-    const twig = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.012, 5, false), foregroundTwigMat);
+  const addCornerNeedles = (side, seed) => {
+    const points = side < 0
+      ? [[-0.60,0.40,0.12],[-0.49,0.36,0.16],[-0.39,0.31,0.18]]
+      : [[0.60,0.40,0.12],[0.49,0.36,0.16],[0.39,0.31,0.18]];
+    const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+    const twig = new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.006, 5, false), foregroundTwigMat);
     twig.castShadow = true;
     twig.userData.blocksEnvelopeHit = true;
     group.add(twig);
-    for (let n = 0; n < 9; n++) {
-      const t = 0.12 + n * 0.095;
+    for (let n = 0; n < 5; n++) {
+      const t = 0.18 + n * 0.15;
       const center = curve.getPoint(t);
-      for (let side = -1; side <= 1; side += 2) {
-        const dir = new THREE.Vector3(side * 0.72, -0.58 + seeded(seed + n * 3 + side) * 0.22, 0.35).normalize();
-        const needle = new THREE.Mesh(needleGeo, foregroundNeedleMats[(n + side + 3) % 3]);
-        needle.position.copy(center).add(dir.clone().multiplyScalar(0.075));
-        needle.quaternion.setFromUnitVectors(axisY, dir);
-        needle.scale.set(0.62, 0.72 + seeded(seed + n) * 0.28, 0.62);
-        needle.castShadow = true;
-        needle.userData.blocksEnvelopeHit = true;
-        group.add(needle);
-      }
+      const dir = new THREE.Vector3(side * 0.72, -0.36 + seeded(seed + n) * 0.16, 0.48).normalize();
+      const needle = new THREE.Mesh(needleGeo, foregroundNeedleMats[(n + 1) % 3]);
+      needle.position.copy(center).add(dir.clone().multiplyScalar(0.045));
+      needle.quaternion.setFromUnitVectors(axisY, dir);
+      needle.scale.set(0.34, 0.38 + seeded(seed + n) * 0.12, 0.34);
+      needle.castShadow = true;
+      needle.userData.blocksEnvelopeHit = true;
+      group.add(needle);
     }
   };
-  addForegroundSprig([[-0.60,0.34,0.13],[-0.43,0.26,0.19],[-0.26,0.12,0.23]], slot * 19 + 3);
-  addForegroundSprig([[0.59,0.13,0.12],[0.42,0.04,0.19],[0.26,-0.10,0.23]], slot * 23 + 7);
-  addForegroundSprig([[-0.26,-0.32,0.11],[-0.08,-0.37,0.18],[0.13,-0.34,0.22]], slot * 29 + 11);
+  addCornerNeedles(-1, slot * 19 + 3);
+  addCornerNeedles(1, slot * 23 + 7);
 
   const letterMat = new THREE.MeshStandardMaterial({
     map: makeLetterTexture(data.senderName || '一封祝福', data.content || '这封信还没有向你开放拆阅。'),
@@ -918,6 +952,13 @@ function createEnvelope(data) {
   letter.position.set(0, -0.18, 0.115);
   letter.visible = false;
   group.add(letter);
+
+  // A slim backing sheet gives the silhouette a real reverse face.
+  const backing = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.70, 12, 10), envelopeMat);
+  backing.position.z = -0.012;
+  backing.castShadow = true;
+  backing.receiveShadow = true;
+  group.add(backing);
 
   treeGroup.add(group);
   const item = { group, flapPivot, letter, seal, index: slot, data, opened: false, openProgress: 0 };
