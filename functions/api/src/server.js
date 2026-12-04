@@ -1,11 +1,8 @@
 import { createApp } from './app.js';
 import { CloudBaseDatabase } from './cloudbase-db.js';
 
-const requiredEnv = [
-  'CLOUDBASE_ENV_ID',
-  'CLOUDBASE_API_KEY',
-  'RATE_LIMIT_SECRET'
-];
+const apiKey = process.env.CLOUDBASE_APIKEY || process.env.CLOUDBASE_API_KEY;
+const requiredEnv = ['CLOUDBASE_ENV_ID', 'RATE_LIMIT_SECRET'];
 
 for (const name of requiredEnv) {
   if (!process.env[name]) {
@@ -13,9 +10,13 @@ for (const name of requiredEnv) {
   }
 }
 
+if (!apiKey) {
+  throw new Error('Missing CloudBase API Key: enable CloudBase API Key injection or set CLOUDBASE_API_KEY for local development');
+}
+
 const db = new CloudBaseDatabase({
   envId: process.env.CLOUDBASE_ENV_ID,
-  apiKey: process.env.CLOUDBASE_API_KEY
+  apiKey
 });
 
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173')
