@@ -2,4 +2,4 @@
 set -e
 export PORT=9000
 export NODE_ENV=production
-/var/lang/node20/bin/node src/server.js
+/var/lang/node24/bin/node src/server.js
