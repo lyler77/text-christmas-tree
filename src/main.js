@@ -1027,7 +1027,6 @@ async function loadTree() {
     createButton.hidden = true;
     writeButton.hidden = !currentTree.acceptingWishes;
     manageButton.hidden = !(entryContext.role === 'manage' && entryContext.token);
-    document.querySelector('#scene-hint').textContent = '拖动旋转 · 滚动缩放 · 点击信封';
     if (entryContext.role === 'manage' && entryContext.token) {
       manageSummary.textContent = currentTree.title + ' · ' + wishes.length + ' 封祝福';
       acceptingToggle.checked = Boolean(currentTree.acceptingWishes);
