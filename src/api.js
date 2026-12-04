@@ -87,18 +87,18 @@ export function readEntryContext() {
         // The current page can still use the token even if session storage is unavailable.
       }
     }
-    history.replaceState(null, '', window.location.pathname + window.location.search);
+    params.set('access', role);
+    history.replaceState(null, '', window.location.pathname + '?' + params.toString());
     return { publicId, role, token };
   }
 
-  if (publicId) {
-    for (const role of ['manage', 'read']) {
-      try {
-        const token = sessionStorage.getItem('tct:' + role + ':' + publicId);
-        if (token) return { publicId, role, token };
-      } catch {
-        // Private browsing or storage restrictions should not block public access.
-      }
+  const accessRole = params.get('access');
+  if (publicId && (accessRole === 'manage' || accessRole === 'read')) {
+    try {
+      const token = sessionStorage.getItem('tct:' + accessRole + ':' + publicId);
+      if (token) return { publicId, role: accessRole, token };
+    } catch {
+      // Private browsing or storage restrictions should not block public access.
     }
   }
   return { publicId, role: 'public', token: null };
@@ -112,5 +112,7 @@ export function buildTreeUrl(publicId) {
 }
 
 export function buildCredentialUrl(publicId, role, token) {
-  return buildTreeUrl(publicId) + '#' + role + '=' + encodeURIComponent(token);
+  const url = new URL(buildTreeUrl(publicId));
+  url.searchParams.set('access', role);
+  return url.toString() + '#' + role + '=' + encodeURIComponent(token);
 }
