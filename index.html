@@ -11,18 +11,24 @@
     <div id="app">
       <div id="scene" aria-label="可交互的 3D 圣诞树场景"></div>
       <header class="topbar">
-        <a class="wordmark" href="#" aria-label="文字圣诞树首页">
+        <a class="wordmark" href="/" aria-label="文字圣诞树首页">
           <span class="wordmark-mark">✳</span>
           <span>WISHING TREE</span>
         </a>
-        <div class="topbar-note">A little wonder for the winter</div>
+        <div class="topbar-note" id="tree-caption">A little wonder for the winter</div>
       </header>
+
       <section class="intro" id="intro">
         <p class="eyebrow">A TREE OF WISHES</p>
-        <h1>把祝福，<em>挂在冬天里。</em></h1>
-        <p class="intro-copy">环绕这棵树，找到一封写给你的祝福。</p>
-        <div class="hint"><span class="hint-dot"></span> 拖动旋转 · 滚动缩放 · 点击信封</div>
+        <h1 id="intro-title">把祝福，<em>挂在冬天里。</em></h1>
+        <p class="intro-copy" id="intro-copy">环绕这棵树，找到一封写给你的祝福。</p>
+        <div class="hint" id="scene-hint"><span class="hint-dot"></span> 拖动旋转 · 滚动缩放 · 点击信封</div>
+        <div class="intro-actions">
+          <button class="primary-button" id="create-tree-button">创建一棵树</button>
+          <button class="secondary-button" id="write-wish-button" hidden>写一封祝福</button>
+        </div>
       </section>
+
       <div class="motion-control" aria-label="圣诞树转速调节">
         <label for="rotation-speed">自转速度 <span id="rotation-value">0.12×</span></label>
         <input id="rotation-speed" type="range" min="0" max="0.45" step="0.01" value="0.12" />
@@ -33,12 +39,91 @@
         <button class="scene-button" data-scene="square">圣诞广场</button>
       </nav>
       <button class="back-button" id="back-button" hidden>← 回到整棵树</button>
+
       <section class="wish-panel" id="wish-panel" aria-live="polite" hidden>
-        <p class="eyebrow">A WISH FOR YOU</p>
+        <p class="eyebrow" id="wish-eyebrow">A WISH FOR YOU</p>
         <h2 id="wish-title">冬日来信</h2>
         <p id="wish-message"></p>
+        <p class="wish-sender" id="wish-sender"></p>
       </section>
-      <div class="footer-note">MADE OF LIGHT · PAPER · LITTLE WISHES</div>
+
+      <section class="dialog-panel" id="create-panel" hidden aria-labelledby="create-heading">
+        <button class="dialog-close" type="button" data-close="create-panel" aria-label="关闭">×</button>
+        <p class="eyebrow">BEGIN WITH A WISH</p>
+        <h2 id="create-heading">创建你的圣诞树</h2>
+        <form id="create-tree-form">
+          <label>这是一棵
+            <select name="mode" id="tree-mode">
+              <option value="collect">收集祝福 · 朋友来挂信</option>
+              <option value="gift">送给某个人 · 一起准备惊喜</option>
+            </select>
+          </label>
+          <label>树的名字
+            <input name="title" maxlength="80" required placeholder="例如：今年的冬日来信" />
+          </label>
+          <label id="recipient-field" hidden>送给谁
+            <input name="recipientName" maxlength="40" placeholder="收件人的称呼" />
+          </label>
+          <label>场景主题
+            <select name="theme">
+              <option value="forest">雪夜森林</option>
+              <option value="cabin">温暖小屋</option>
+              <option value="square">圣诞广场</option>
+            </select>
+          </label>
+          <p class="form-note">创建成功后会生成分享链接和专属管理链接。管理凭证只展示一次，请妥善保存。</p>
+          <button class="primary-button" type="submit">创建圣诞树</button>
+        </form>
+      </section>
+
+      <section class="dialog-panel" id="wish-form-panel" hidden aria-labelledby="wish-form-heading">
+        <button class="dialog-close" type="button" data-close="wish-form-panel" aria-label="关闭">×</button>
+        <p class="eyebrow">LEAVE A LITTLE LIGHT</p>
+        <h2 id="wish-form-heading">写一封祝福</h2>
+        <form id="wish-form">
+          <label>署名
+            <input name="senderName" maxlength="40" placeholder="可以留下你的名字" />
+          </label>
+          <label>祝福内容
+            <textarea name="content" maxlength="1000" rows="5" required placeholder="把想说的话写在这里……"></textarea>
+          </label>
+          <label>信封颜色
+            <select name="envelopeStyle">
+              <option value="classic-red">暖红</option>
+              <option value="champagne">香槟金</option>
+              <option value="pine">松针绿</option>
+              <option value="plum">雾紫</option>
+              <option value="kraft">牛皮纸</option>
+            </select>
+          </label>
+          <button class="primary-button" type="submit">挂上这封信</button>
+        </form>
+      </section>
+
+      <section class="dialog-panel wide-panel" id="links-panel" hidden aria-labelledby="links-heading">
+        <p class="eyebrow">YOUR TREE IS READY</p>
+        <h2 id="links-heading">圣诞树创建好了</h2>
+        <p class="form-note">请分别保存下面的链接。管理链接包含专属凭证，切勿公开分享。</p>
+        <div class="link-field"><label for="public-link">公开分享链接</label><div><input id="public-link" readonly /><button type="button" data-copy="public-link">复制</button></div></div>
+        <div class="link-field"><label for="manage-link">主人管理链接</label><div><input id="manage-link" readonly /><button type="button" data-copy="manage-link">复制</button></div></div>
+        <div class="link-field" id="reader-link-field" hidden><label for="reader-link">收件人阅读链接</label><div><input id="reader-link" readonly /><button type="button" data-copy="reader-link">复制</button></div></div>
+        <button class="primary-button" id="open-created-tree" type="button">进入我的圣诞树</button>
+      </section>
+
+      <section class="dialog-panel wide-panel" id="manage-panel" hidden aria-labelledby="manage-heading">
+        <button class="dialog-close" type="button" data-close="manage-panel" aria-label="关闭">×</button>
+        <p class="eyebrow">TREE KEEPER</p>
+        <h2 id="manage-heading">树的管理</h2>
+        <p class="form-note" id="manage-summary"></p>
+        <div class="manage-actions">
+          <label class="toggle-label"><input type="checkbox" id="accepting-toggle" /> 开放接收新祝福</label>
+          <button class="secondary-button" id="refresh-tree-button" type="button">刷新信件</button>
+        </div>
+        <div id="manage-wishes" class="manage-wishes"></div>
+      </section>
+
+      <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+      <footer class="footer-note">MADE OF LIGHT · PAPER · LITTLE WISHES</footer>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>
