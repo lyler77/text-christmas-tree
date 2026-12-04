@@ -884,6 +884,7 @@ const createForm = document.querySelector('#create-tree-form');
 const wishForm = document.querySelector('#wish-form');
 const createButton = document.querySelector('#create-tree-button');
 const writeButton = document.querySelector('#write-wish-button');
+const manageButton = document.querySelector('#manage-tree-button');
 const treeModeSelect = document.querySelector('#tree-mode');
 const recipientField = document.querySelector('#recipient-field');
 const recipientInput = recipientField.querySelector('input');
@@ -1019,6 +1020,7 @@ async function loadTree() {
       : '环绕这棵树，找到一封写给你的祝福。';
     createButton.hidden = true;
     writeButton.hidden = !currentTree.acceptingWishes;
+    manageButton.hidden = !(entryContext.role === 'manage' && entryContext.token);
     document.querySelector('#scene-hint').textContent = '拖动旋转 · 滚动缩放 · 点击信封';
     if (entryContext.role === 'manage' && entryContext.token) {
       manageSummary.textContent = currentTree.title + ' · ' + wishes.length + ' 封祝福';
@@ -1034,6 +1036,7 @@ async function loadTree() {
 }
 
 createButton.addEventListener('click', () => showPanel(createPanel));
+manageButton.addEventListener('click', () => { managePanel.hidden = false; });
 writeButton.addEventListener('click', () => showPanel(wishFormPanel));
 document.querySelectorAll('[data-close]').forEach(button => {
   button.addEventListener('click', () => {
