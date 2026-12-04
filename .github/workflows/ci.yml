@@ -1,0 +1,39 @@
+name: Project checks
+
+on:
+  push:
+    branches:
+      - feat/3d-scene-foundation
+  pull_request:
+    branches:
+      - feat/3d-scene-foundation
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+
+  api-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: functions/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: functions/api/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
