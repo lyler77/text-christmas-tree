@@ -114,8 +114,8 @@ scene.add(rootSnow);
 for (let i = 0; i < 16; i++) {
   const drift = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), rootSnowMat);
   const angle = i / 16 * Math.PI * 2;
-  drift.scale.set(0.72 + seeded(i + 1300) * 0.8, 0.13 + seeded(i + 1310) * 0.12, 0.58 + seeded(i + 1320) * 0.65);
-  drift.position.set(Math.cos(angle) * (2.0 + seeded(i + 1330) * 0.55), -0.045, Math.sin(angle) * (1.8 + seeded(i + 1340) * 0.45));
+  drift.scale.set(0.72 + (0.5 + 0.5 * Math.sin(i * 12.7)) * 0.8, 0.13 + (0.5 + 0.5 * Math.sin(i * 7.3)) * 0.12, 0.58 + (0.5 + 0.5 * Math.sin(i * 9.1)) * 0.65);
+  drift.position.set(Math.cos(angle) * (2.0 + (0.5 + 0.5 * Math.sin(i * 5.9)) * 0.55), -0.045, Math.sin(angle) * (1.8 + (0.5 + 0.5 * Math.sin(i * 8.7)) * 0.45));
   drift.receiveShadow = true;
   scene.add(drift);
 }
@@ -135,7 +135,7 @@ const contactShadow = new THREE.Mesh(
   new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(contactCanvas), transparent: true, depthWrite: false, opacity: 0.72 })
 );
 contactShadow.rotation.x = -Math.PI / 2;
-contactShadow.position.set(0, 0.105, 0);
+contactShadow.position.set(0, 0.505, 0);
 scene.add(contactShadow);
 
 const trunkMat = new THREE.MeshStandardMaterial({ color: 0x68452f, roughness: 0.96 });
