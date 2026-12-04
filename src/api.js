@@ -1,6 +1,6 @@
 const DEFAULT_API_BASE_URL = 'https://1541904695-bzcnu7f3h8.ap-shanghai.tencentscf.com';
 
-export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL).replace(/\\/+$/, '');
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL).replace(/\/+$/, '');
 
 export class ApiError extends Error {
   constructor(message, { status = 0, code = 'NETWORK_ERROR' } = {}) {
