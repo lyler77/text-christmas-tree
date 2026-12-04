@@ -123,3 +123,14 @@ button { cursor: pointer; }
   .footer-note { letter-spacing: .12em; }
   .primary-button, .secondary-button { padding: 0 14px; }
 }
+
+
+/* Screen-space controls stay anchored while the 3D camera orbits. */
+.topbar, .intro, .motion-control, .scene-switcher, .footer-note, .wish-panel, .back-button, .dialog-panel, .toast { position: fixed; z-index: 3; }
+#scene { z-index: 0; }
+.intro { z-index: 2; }
+.topbar { z-index: 4; }
+.dialog-panel { z-index: 8; }
+.toast { z-index: 10; }
+.debug-toggle { position: fixed; right: 42px; bottom: 156px; z-index: 9; padding: 8px 12px; border: 1px solid rgba(241,231,210,.22); border-radius: 999px; color: rgba(241,231,210,.88); background: rgba(12,22,30,.72); backdrop-filter: blur(12px); font-size: 10px; letter-spacing: .04em; }
+@media (max-width: 700px) { .debug-toggle { right: 16px; bottom: 150px; } }
