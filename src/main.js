@@ -266,12 +266,22 @@ for (let tier = 0; tier < 10; tier++) {
         branchGeometries.push(new THREE.TubeGeometry(sprigCurve, 5, Math.max(0.006, 0.012 - tier * 0.0007), 4, false));
         addNeedleSpray(sprigRoot, sprigEnd, radial, tangent.clone().multiplyScalar(sprigSide), seed + 300 + twig * 17 + sprig, (tier + arm + sprig) % 3);
       }
-      branchTipAnchors.push({ position: twigEnd.clone(), radial: radial.clone(), tier, arm, angle });
+      branchTipAnchors.push({ position: twigEnd.clone(), radial: radial.clone(), tier, arm, angle, kind: 'secondary' });
     }
     // Keep the primary bough's outer tip leafy, but do not carpet its full length with needles.
-    branchTipAnchors.push({ position: tip.clone(), radial: radial.clone(), tier, arm, angle });
+    branchTipAnchors.push({ position: tip.clone(), radial: radial.clone(), tier, arm, angle, kind: 'primary' });
   }
 }
+function crownRadiusAtY(y) {
+  const progress = THREE.MathUtils.clamp((y - 1.42) / 5.58, 0, 1);
+  return 0.22 + 2.98 * Math.pow(Math.max(0.001, 1 - progress * 0.96), 0.78);
+}
+function crownSurfaceNormal(y, radial) {
+  const epsilon = 0.025;
+  const slope = (crownRadiusAtY(y + epsilon) - crownRadiusAtY(y - epsilon)) / (epsilon * 2);
+  return radial.clone().add(axisY.clone().multiplyScalar(-slope)).normalize();
+}
+
 const mergedBranchGeometry = mergeGeometries(branchGeometries, false);
 branchGeometries.forEach(geometry => geometry.dispose());
 const branchMesh = new THREE.Mesh(mergedBranchGeometry, branchMat);
@@ -291,12 +301,25 @@ const pearl = new THREE.MeshStandardMaterial({ color: 0xe8dfc8, metalness: 0.25,
 const baubleGeo = new THREE.SphereGeometry(0.105, 18, 14);
 const ornamentMatrices = [[], [], []];
 const ornamentDummy = new THREE.Object3D();
-const ornamentAnchors = branchTipAnchors.filter((anchor, index) => index % 5 === 0 && anchor.tier > 0);
-for (let i = 0; i < Math.min(58, ornamentAnchors.length); i++) {
-  const anchor = ornamentAnchors[i];
-  ornamentDummy.position.copy(anchor.position).add(anchor.radial.clone().multiplyScalar(0.30));
-  ornamentDummy.rotation.set(0, 0, 0); ornamentDummy.scale.setScalar(1); ornamentDummy.updateMatrix();
-  ornamentMatrices[i % 3].push(ornamentDummy.matrix.clone());
+// Parametric cone-surface placement: evenly spaced rings, with density tapering upward.
+const ornamentRings = [
+  { tier: 0.8, count: 9 }, { tier: 1.8, count: 8 }, { tier: 2.8, count: 8 },
+  { tier: 3.8, count: 7 }, { tier: 4.8, count: 7 }, { tier: 5.8, count: 6 },
+  { tier: 6.8, count: 5 }, { tier: 7.8, count: 4 }, { tier: 8.7, count: 3 }
+];
+let ornamentIndex = 0;
+for (const ring of ornamentRings) {
+  const y = 1.42 + ring.tier * 0.62;
+  const radius = crownRadiusAtY(y) + 0.16;
+  const phase = ring.tier * 0.37;
+  for (let j = 0; j < ring.count; j++) {
+    const angle = phase + j / ring.count * Math.PI * 2;
+    const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+    ornamentDummy.position.set(radial.x * radius, y, radial.z * radius);
+    ornamentDummy.rotation.set(0, 0, 0); ornamentDummy.scale.setScalar(1); ornamentDummy.updateMatrix();
+    ornamentMatrices[ornamentIndex % 3].push(ornamentDummy.matrix.clone());
+    ornamentIndex++;
+  }
 }
 [gold, ruby, pearl].forEach((material, index) => {
   const matrices = ornamentMatrices[index];
@@ -313,12 +336,10 @@ const garlandTurns = 6.4;
 for (let i = 0; i <= 520; i++) {
   const t = i / 520;
   const y = 1.12 + t * 5.92;
-  const crownT = THREE.MathUtils.clamp((y - 1.35) / 5.58, 0, 1);
-  const crownRadius = 3.02 * Math.pow(1 - crownT * 0.955, 0.79);
+  const crownRadius = crownRadiusAtY(y);
   const angle = t * Math.PI * 2 * garlandTurns + 0.35;
   const sag = 0.075 * (0.5 - 0.5 * Math.cos(t * Math.PI * 2 * garlandTurns));
-  const branchVariation = 0.10 * Math.sin(angle * 2.7 + 0.6) + 0.045 * Math.sin(angle * 5.1);
-  const radius = crownRadius + 0.18 + branchVariation;
+  const radius = crownRadius + 0.26;
   garlandPoints.push(new THREE.Vector3(
     Math.cos(angle) * radius,
     y - sag,
@@ -383,10 +404,11 @@ largeBulbBatch.computeBoundingSphere(); treeGroup.add(largeBulbBatch);
 for (let i = 0; i < 260; i++) {
   const t = (i + 0.35) / 260;
   const y = 1.58 + t * 5.38;
-  const radius = 3.06 * (1 - t * 0.91);
   const angle = t * Math.PI * 2 * 5.4 + (i % 2 ? 0.10 : -0.10);
-  const anchor = branchTipAnchors[(i * 13 + 5) % branchTipAnchors.length];
-  const p = anchor.position.clone().add(anchor.radial.clone().multiplyScalar(0.28));
+  const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+  const p = radial.clone().multiplyScalar(crownRadiusAtY(y) + 0.23);
+  p.y = y;
+  const anchor = { radial };
   decorationDummy.position.copy(p); decorationDummy.rotation.set(0, 0, 0); decorationDummy.scale.setScalar(1); decorationDummy.updateMatrix();
   tinyBulbMatrices[i % tinyBulbMaterials.length].push(decorationDummy.matrix.clone());
   if (i % 4 === 0) {
@@ -745,8 +767,26 @@ const viewAngle = Math.atan2(viewDir.z, viewDir.x);
 const envelopeTierTargets = [1, 2.8, 4.6, 6.4, 8.5];
 const envelopeAngleOffsets = [-0.68, -0.34, 0, 0.34, 0.68];
 const envelopeAnchors = [];
-const availableEnvelopeAnchors = branchTipAnchors
-  .filter(anchor => anchor.tier > 0 && anchor.position.length() > 1.15);
+const availableEnvelopeAnchors = branchTipAnchors.filter(anchor => anchor.kind === 'primary' && anchor.tier > 0);
+const envelopeVisibilityRay = new THREE.Raycaster();
+function envelopeAnchorVisible(anchor, scale) {
+  const normal = crownSurfaceNormal(anchor.position.y, anchor.radial);
+  const point = anchor.position.clone().add(normal.multiplyScalar(0.84 + (1 - scale) * 0.08));
+  point.y -= 0.72 * scale;
+  treeGroup.updateMatrixWorld(true);
+  const worldPoint = treeGroup.localToWorld(point.clone());
+  const origin = camera.getWorldPosition(new THREE.Vector3());
+  const ray = worldPoint.clone().sub(origin);
+  const distance = ray.length();
+  envelopeVisibilityRay.set(origin, ray.normalize());
+  envelopeVisibilityRay.near = 0.05;
+  envelopeVisibilityRay.far = Math.max(0.05, distance - 0.18);
+  return envelopeVisibilityRay.intersectObject(branchMesh, false).length === 0;
+}
+function envelopeScaleForTier(tier) {
+  return THREE.MathUtils.clamp(0.98 - (tier / 9) * 0.34, 0.62, 0.98);
+}
+const selectedEnvelopeAnchors = [];
 for (let slot = 0; slot < 24; slot++) {
   const targetTier = slot < 5 ? envelopeTierTargets[slot] : 1 + ((slot * 5) % 9);
   const targetAngle = slot < 5
@@ -755,15 +795,34 @@ for (let slot = 0; slot < 24; slot++) {
   const candidates = availableEnvelopeAnchors.map(anchor => {
     const delta = Math.atan2(Math.sin(anchor.angle - targetAngle), Math.cos(anchor.angle - targetAngle));
     const facing = anchor.radial.dot(viewDir);
-    const score = slot < 5
+    const scale = envelopeScaleForTier(anchor.tier);
+    const normal = crownSurfaceNormal(anchor.position.y, anchor.radial);
+    const surfacePoint = anchor.position.clone().add(normal.multiplyScalar(0.84 + (1 - scale) * 0.08));
+    surfacePoint.y -= 0.72 * scale;
+    const spacingPenalty = selectedEnvelopeAnchors.reduce((penalty, prior) => {
+      const dy = Math.abs(prior.point.y - surfacePoint.y);
+      const angular = Math.abs(Math.atan2(Math.sin(prior.anchor.angle - anchor.angle), Math.cos(prior.anchor.angle - anchor.angle)));
+      return penalty + (dy < 0.8 && angular < 0.42 ? 4 : 0);
+    }, 0);
+    const score = (slot < 5
       ? Math.abs(anchor.tier - targetTier) * 1.15 + Math.abs(delta) * 2.4 + (1 - facing) * 2.2
-      : Math.abs(anchor.tier - targetTier) * 0.72 + Math.abs(delta) * 0.9 + (1 - Math.abs(facing)) * 0.12;
-    return { anchor, score, facing };
+      : Math.abs(anchor.tier - targetTier) * 0.72 + Math.abs(delta) * 0.9 + (1 - Math.abs(facing)) * 0.12)
+      + spacingPenalty;
+    return { anchor, score, facing, scale, point: surfacePoint };
   }).filter(entry => slot >= 5 || entry.facing > 0.45).sort((a, b) => a.score - b.score);
-  const chosen = candidates[0]?.anchor;
-  if (!chosen) break;
-  envelopeAnchors[slot] = chosen;
-  availableEnvelopeAnchors.splice(availableEnvelopeAnchors.indexOf(chosen), 1);
+  let chosenEntry = candidates.find(entry => {
+    if (slot < 5 && !envelopeAnchorVisible(entry.anchor, entry.scale)) return false;
+    return !selectedEnvelopeAnchors.some(prior => {
+      const dy = Math.abs(prior.point.y - entry.point.y);
+      const angular = Math.abs(Math.atan2(Math.sin(prior.anchor.angle - entry.anchor.angle), Math.cos(prior.anchor.angle - entry.anchor.angle)));
+      return dy < 0.62 && angular < 0.30;
+    });
+  });
+  if (!chosenEntry) chosenEntry = candidates[0];
+  if (!chosenEntry) break;
+  envelopeAnchors[slot] = chosenEntry.anchor;
+  selectedEnvelopeAnchors.push(chosenEntry);
+  availableEnvelopeAnchors.splice(availableEnvelopeAnchors.indexOf(chosenEntry.anchor), 1);
 }
 
 const envelopeStyleColors = {
@@ -780,12 +839,14 @@ function createEnvelope(data) {
 
   // Keep the complete envelope outside the foliage shell, with its face normal
   // directed toward the camera for the initial front five.
+  const scale = envelopeScaleForTier(anchor.tier);
   const faceDir = slot < 5 ? viewDir.clone() : anchor.radial.clone();
-  const outward = faceDir.clone().multiplyScalar(0.82)
-    .add(anchor.radial.clone().multiplyScalar(0.14)).normalize();
+  const outward = crownSurfaceNormal(anchor.position.y, anchor.radial);
   const group = new THREE.Group();
-  group.position.copy(anchor.position).add(outward.clone().multiplyScalar(0.82));
-  group.position.y -= 0.72;
+  group.position.copy(anchor.position).add(outward.clone().multiplyScalar(0.84 + (1 - scale) * 0.08));
+  group.position.y -= 0.72 * scale;
+  group.scale.setScalar(scale);
+  group.renderOrder = 5;
   const faceRotation = Math.atan2(faceDir.x, faceDir.z);
   group.rotation.y = faceRotation;
 
@@ -976,6 +1037,9 @@ function createEnvelope(data) {
   backing.receiveShadow = true;
   group.add(backing);
 
+  group.traverse(node => {
+    if (node.isMesh) node.renderOrder = node.userData.blocksEnvelopeHit ? 6 : 5;
+  });
   treeGroup.add(group);
   const item = { group, flapPivot, letter, seal, index: slot, data, opened: false, openProgress: 0 };
   envelopeItems.push(item);
