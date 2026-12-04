@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import './style.css';
 import { treeApi, readEntryContext, buildTreeUrl, buildCredentialUrl } from './api.js';
 
@@ -19,6 +22,12 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.25;
 mount.appendChild(renderer.domElement);
+const composer = new EffectComposer(renderer);
+composer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+composer.setSize(innerWidth, innerHeight);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.78, 0.58, 0.76);
+composer.addPass(bloomPass);
 
 let controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 3.75, 0);
@@ -44,9 +53,18 @@ controls.minPolarAngle = Math.PI * 0.12;
 
 scene.add(new THREE.HemisphereLight(0xc6d9ec, 0x263326, 2.0));
 const moon = new THREE.DirectionalLight(0xc5d9f4, 2.3);
-moon.position.set(-7, 12, 8);
+moon.position.set(-9, 14, 7);
 moon.castShadow = true;
 moon.shadow.mapSize.set(2048, 2048);
+moon.shadow.camera.left = -13;
+moon.shadow.camera.right = 13;
+moon.shadow.camera.top = 13;
+moon.shadow.camera.bottom = -13;
+moon.shadow.camera.near = 0.5;
+moon.shadow.camera.far = 38;
+moon.shadow.bias = -0.00018;
+moon.shadow.normalBias = 0.035;
+moon.shadow.radius = 7;
 scene.add(moon);
 const warm = new THREE.PointLight(0xffc477, 95, 18, 2);
 warm.position.set(4, 5, -3);
@@ -55,14 +73,70 @@ const fill = new THREE.PointLight(0x8fb9d9, 42, 20, 2);
 fill.position.set(-5, 4, 4);
 scene.add(fill);
 
+const snowNoiseCanvas = document.createElement('canvas');
+snowNoiseCanvas.width = snowNoiseCanvas.height = 256;
+const snowNoiseCtx = snowNoiseCanvas.getContext('2d');
+const snowNoiseImage = snowNoiseCtx.createImageData(256, 256);
+for (let i = 0; i < snowNoiseImage.data.length; i += 4) {
+  const grain = 112 + Math.floor(Math.random() * 92);
+  snowNoiseImage.data[i] = grain;
+  snowNoiseImage.data[i + 1] = grain;
+  snowNoiseImage.data[i + 2] = grain + 8;
+  snowNoiseImage.data[i + 3] = 255;
+}
+snowNoiseCtx.putImageData(snowNoiseImage, 0, 0);
+const snowNoise = new THREE.CanvasTexture(snowNoiseCanvas);
+snowNoise.wrapS = snowNoise.wrapT = THREE.RepeatWrapping;
+snowNoise.repeat.set(14, 14);
 const ground = new THREE.Mesh(
-  new THREE.CircleGeometry(40, 96),
-  new THREE.MeshStandardMaterial({ color: 0xd9e1e4, roughness: 0.92 })
+  new THREE.CircleGeometry(40, 128),
+  new THREE.MeshStandardMaterial({
+    color: 0xcbd9e2, roughness: 0.86, metalness: 0.025,
+    bumpMap: snowNoise, bumpScale: 0.028
+  })
 );
 ground.rotation.x = -Math.PI / 2;
 ground.position.y = -0.08;
 ground.receiveShadow = true;
 scene.add(ground);
+
+// A broad, uneven snowdrift rises around the trunk and buries its cut base.
+const rootSnowMat = new THREE.MeshStandardMaterial({
+  color: 0xdce8ed, roughness: 0.9, metalness: 0.015,
+  bumpMap: snowNoise, bumpScale: 0.022
+});
+const rootSnow = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), rootSnowMat);
+rootSnow.scale.set(2.45, 0.48, 2.15);
+rootSnow.position.set(0, 0.02, 0);
+rootSnow.receiveShadow = true;
+rootSnow.castShadow = true;
+scene.add(rootSnow);
+for (let i = 0; i < 16; i++) {
+  const drift = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), rootSnowMat);
+  const angle = i / 16 * Math.PI * 2;
+  drift.scale.set(0.72 + seeded(i + 1300) * 0.8, 0.13 + seeded(i + 1310) * 0.12, 0.58 + seeded(i + 1320) * 0.65);
+  drift.position.set(Math.cos(angle) * (2.0 + seeded(i + 1330) * 0.55), -0.045, Math.sin(angle) * (1.8 + seeded(i + 1340) * 0.45));
+  drift.receiveShadow = true;
+  scene.add(drift);
+}
+
+// A subtle contact-occlusion pool anchors the buried trunk without replacing its cast shadow.
+const contactCanvas = document.createElement('canvas');
+contactCanvas.width = contactCanvas.height = 256;
+const contactCtx = contactCanvas.getContext('2d');
+const contactGradient = contactCtx.createRadialGradient(128, 128, 8, 128, 128, 126);
+contactGradient.addColorStop(0, 'rgba(16,35,39,0.46)');
+contactGradient.addColorStop(0.34, 'rgba(24,47,51,0.22)');
+contactGradient.addColorStop(1, 'rgba(24,47,51,0)');
+contactCtx.fillStyle = contactGradient;
+contactCtx.fillRect(0, 0, 256, 256);
+const contactShadow = new THREE.Mesh(
+  new THREE.PlaneGeometry(4.6, 4.1),
+  new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(contactCanvas), transparent: true, depthWrite: false, opacity: 0.72 })
+);
+contactShadow.rotation.x = -Math.PI / 2;
+contactShadow.position.set(0, 0.105, 0);
+scene.add(contactShadow);
 
 const trunkMat = new THREE.MeshStandardMaterial({ color: 0x68452f, roughness: 0.96 });
 const trunk = new THREE.Mesh(
@@ -82,9 +156,9 @@ treeGroup.add(trunk);
 // Natural pine crown built from layered boughs and thousands of individual needles.
 const branchMat = new THREE.MeshStandardMaterial({ color: 0x493b2b, roughness: 1 });
 const needleMats = [
-  new THREE.MeshStandardMaterial({ color: 0x123d2e, roughness: 0.92 }),
-  new THREE.MeshStandardMaterial({ color: 0x1a5039, roughness: 0.9 }),
-  new THREE.MeshStandardMaterial({ color: 0x286342, roughness: 0.88 })
+  new THREE.MeshStandardMaterial({ color: 0x103629, roughness: 0.78, metalness: 0.025 }),
+  new THREE.MeshStandardMaterial({ color: 0x195039, roughness: 0.76, metalness: 0.025 }),
+  new THREE.MeshStandardMaterial({ color: 0x286342, roughness: 0.74, metalness: 0.02 })
 ];
 const axisY = new THREE.Vector3(0, 1, 0);
 const seeded = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -226,24 +300,34 @@ for (let i = 0; i < Math.min(58, ornamentAnchors.length); i++) {
   baubles.push(mesh);
 }
 
-// The garland follows the outer secondary-branch tips instead of an imaginary cone.
+// A continuous flexible wire spirals around the actual crown envelope.
+// Its changing radius and gentle vertical sag keep it from reading as rigid crossbars.
 const garlandPoints = [];
-for (let tier = 0; tier < 10; tier++) {
-  const tierAnchors = branchTipAnchors
-    .filter(anchor => anchor.tier === tier)
-    .sort((a, b) => a.angle - b.angle);
-  tierAnchors.forEach((anchor, index) => {
-    if (index % 5 === 0) {
-      garlandPoints.push(anchor.position.clone().add(anchor.radial.clone().multiplyScalar(0.24)));
-    }
-  });
+const garlandTurns = 6.4;
+for (let i = 0; i <= 520; i++) {
+  const t = i / 520;
+  const y = 1.12 + t * 5.92;
+  const crownT = THREE.MathUtils.clamp((y - 1.35) / 5.58, 0, 1);
+  const crownRadius = 3.02 * Math.pow(1 - crownT * 0.955, 0.79);
+  const angle = t * Math.PI * 2 * garlandTurns + 0.35;
+  const sag = 0.075 * (0.5 - 0.5 * Math.cos(t * Math.PI * 2 * garlandTurns));
+  const branchVariation = 0.10 * Math.sin(angle * 2.7 + 0.6) + 0.045 * Math.sin(angle * 5.1);
+  const radius = crownRadius + 0.18 + branchVariation;
+  garlandPoints.push(new THREE.Vector3(
+    Math.cos(angle) * radius,
+    y - sag,
+    Math.sin(angle) * radius
+  ));
 }
-garlandPoints.sort((a, b) => a.y - b.y);
-
+const garlandCurve = new THREE.CatmullRomCurve3(garlandPoints, false, 'centripetal', 0.42);
 const garland = new THREE.Mesh(
-  new THREE.TubeGeometry(new THREE.CatmullRomCurve3(garlandPoints), 420, 0.025, 5, false),
-  new THREE.MeshStandardMaterial({ color: 0xd6a85f, emissive: 0x8a4d16, emissiveIntensity: 0.7, metalness: 0.55 })
+  new THREE.TubeGeometry(garlandCurve, 900, 0.017, 7, false),
+  new THREE.MeshStandardMaterial({
+    color: 0xd9b56e, emissive: 0x674018, emissiveIntensity: 0.38,
+    metalness: 0.62, roughness: 0.31
+  })
 );
+garland.castShadow = true;
 treeGroup.add(garland);
 const bulbGeo = new THREE.SphereGeometry(0.060, 12, 10);
 const bulbMat = new THREE.MeshStandardMaterial({
@@ -282,8 +366,8 @@ for (let i = 0; i < 110; i += 2) {
   const halo = new THREE.Sprite(glowMaterial.clone());
   halo.position.copy(p); halo.scale.set(0.58, 0.58, 1);
   treeGroup.add(halo); bulbSprites.push(halo);
-  if (i % 12 === 0) {
-    const point = new THREE.PointLight(0xffc477, 1.55, 2.8, 2);
+  if (i % 8 === 0) {
+    const point = new THREE.PointLight(0xffc477, 2.35, 3.5, 2);
     point.position.copy(p); treeGroup.add(point); garlandLights.push(point);
   }
 }
@@ -334,9 +418,11 @@ const starGeometry = new THREE.ExtrudeGeometry(starShape, {
 starGeometry.center();
 const star = new THREE.Group();
 const starBody = new THREE.Mesh(starGeometry, new THREE.MeshStandardMaterial({
-  color: 0xf4cc79, emissive: 0x8a5014, emissiveIntensity: 0.65,
-  metalness: 0.82, roughness: 0.2
+  color: 0xffd77e, emissive: 0xffc45e, emissiveIntensity: 2.15,
+  metalness: 0.86, roughness: 0.16
 }));
+starBody.castShadow = true;
+starBody.receiveShadow = true;
 star.add(starBody);
 const starCenter = new THREE.Mesh(new THREE.SphereGeometry(0.105, 20, 16), new THREE.MeshStandardMaterial({
   color: 0xfff0c4, emissive: 0xffc75d, emissiveIntensity: 1.4,
@@ -355,6 +441,16 @@ for (let i = 0; i < 5; i++) {
 star.position.set(0, 8.08, 0);
 star.rotation.y = Math.atan2(camera.position.x, camera.position.z);
 treeGroup.add(star);
+const starHalo = new THREE.Sprite(glowMaterial.clone());
+starHalo.position.set(0, 8.08, 0.015);
+starHalo.scale.set(2.35, 2.35, 1);
+starHalo.material.opacity = 0.92;
+starHalo.material.depthWrite = false;
+treeGroup.add(starHalo);
+const starLight = new THREE.PointLight(0xffd28a, 24, 6.8, 2);
+starLight.position.set(0, 7.82, 0.08);
+starLight.castShadow = false;
+treeGroup.add(starLight);
 
 // Floating snow particles.
 const snowCount = 1250;
@@ -674,7 +770,8 @@ function createEnvelope(data) {
   group.rotation.y = Math.atan2(faceDir.x, faceDir.z);
 
   const cordMat = new THREE.MeshStandardMaterial({
-    color: 0xd8c39a, roughness: 0.88, metalness: 0.02
+    color: 0x9f3034, roughness: 0.48, metalness: 0.08,
+    emissive: 0x240708, emissiveIntensity: 0.06
   });
   const cordCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0.34, -0.36),
@@ -693,7 +790,7 @@ function createEnvelope(data) {
 
   // A tiny wooden pinch clip gives the cord a visible, believable attachment point.
   const clip = new THREE.Group();
-  clip.position.set(0, 0.34, -0.34);
+  clip.position.set(0, 0.34, 0.078);
   const clipWood = new THREE.MeshStandardMaterial({ color: 0x9b7048, roughness: 0.86 });
   const clipBody = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.055, 0.075), clipWood);
   clipBody.castShadow = true;
@@ -721,10 +818,11 @@ function createEnvelope(data) {
     const y = paperPositions.getY(i);
     const nx = x / 0.46;
     const ny = (0.34 - y) / 0.68;
-    const cornerCurl = Math.pow(Math.abs(nx), 2.2) * 0.035;
-    const gravitySag = Math.max(0, ny) * (1 - Math.abs(nx)) * 0.042;
-    paperPositions.setZ(i, 0.018 + cornerCurl + gravitySag);
-    paperPositions.setY(i, y - gravitySag * 0.22);
+    const cornerCurl = Math.pow(Math.abs(nx), 2.15) * 0.058;
+    const gravitySag = Math.max(0, ny) * (1 - Math.abs(nx)) * 0.092;
+    const softFold = Math.sin((nx + 1) * Math.PI * 1.35) * Math.max(0, ny) * 0.012;
+    paperPositions.setZ(i, 0.018 + cornerCurl + gravitySag + softFold);
+    paperPositions.setY(i, y - gravitySag * 0.42);
   }
   paperGeometry.computeVertexNormals();
   const paper = new THREE.Mesh(paperGeometry, envelopeMat);
@@ -766,9 +864,13 @@ function createEnvelope(data) {
   waxDisc.rotation.x = Math.PI / 2;
   waxDisc.castShadow = true;
   seal.add(waxDisc);
-  const waxHighlight = new THREE.Mesh(new THREE.SphereGeometry(0.057, 18, 12), waxMat);
+  const waxHighlight = new THREE.Mesh(new THREE.SphereGeometry(0.057, 18, 12), new THREE.MeshStandardMaterial({
+    color: 0xb34a40, roughness: 0.22, metalness: 0.03,
+    clearcoat: 0.72, clearcoatRoughness: 0.18
+  }));
   waxHighlight.scale.set(1, 0.82, 0.32);
   waxHighlight.position.z = 0.018;
+  waxHighlight.castShadow = true;
   seal.add(waxHighlight);
   const waxStamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.026, 0), new THREE.MeshStandardMaterial({
     color: 0xc66a55, roughness: 0.3, metalness: 0.02
@@ -803,8 +905,9 @@ function createEnvelope(data) {
       }
     }
   };
-  addForegroundSprig([[-0.55,0.29,0.12],[-0.39,0.20,0.18],[-0.22,0.08,0.20]], slot * 19 + 3);
-  addForegroundSprig([[0.55,-0.20,0.11],[0.39,-0.25,0.17],[0.22,-0.30,0.19]], slot * 23 + 7);
+  addForegroundSprig([[-0.60,0.34,0.13],[-0.43,0.26,0.19],[-0.26,0.12,0.23]], slot * 19 + 3);
+  addForegroundSprig([[0.59,0.13,0.12],[0.42,0.04,0.19],[0.26,-0.10,0.23]], slot * 23 + 7);
+  addForegroundSprig([[-0.26,-0.32,0.11],[-0.08,-0.37,0.18],[0.13,-0.34,0.22]], slot * 29 + 11);
 
   const letterMat = new THREE.MeshStandardMaterial({
     map: makeLetterTexture(data.senderName || '一封祝福', data.content || '这封信还没有向你开放拆阅。'),
@@ -1331,7 +1434,7 @@ function render() {
   }
   // Do not let OrbitControls apply leftover pinch/drag deltas while the scripted camera move is running.
   if (!cameraTween) controls.update();
-  renderer.render(scene, camera);
+  composer.render();
 }
 render();
 
@@ -1340,4 +1443,5 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  composer.setSize(innerWidth, innerHeight);
 });
