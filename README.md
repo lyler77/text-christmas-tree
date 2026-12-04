@@ -12,17 +12,17 @@
 
 ## 当前技术
 
-- 前端：Vite + 原生 JavaScript + Three.js
-- 后端：Node.js + Express，部署为 CloudBase HTTP 云函数
-- 数据库：CloudBase PostgreSQL，通过服务端 HTTP RPC 访问，不使用数据库公网连接或密码
-- 现有 3D 场景保留为展示和交互层，在线能力通过 API 加载和保存树、信件数据。
+- 前端：Vite + 原生 JavaScript + Three.js，构建为静态站点。
+- 后端：Node.js 20.19 + Express，部署为腾讯云 SCF Web 函数（公网函数 URL）。
+- 数据库：现有 CloudBase PostgreSQL，通过服务端 REST RPC 访问，不使用数据库公网连接或密码。
+- 数据链路：浏览器 → SCF Web 函数 → Express API → CloudBase PostgreSQL RPC。
 
 ## 项目文档
 
 - [产品 MVP 定义](docs/PRODUCT_MVP.md)
 - [技术架构与 API 契约](docs/TECHNICAL_ARCHITECTURE.md)
 - [长期视觉与交互规则](docs/DESIGN_RULES.md)
-- [API 本地运行与部署说明](functions/api/README.md)
+- [API 本地运行与 SCF 部署说明](functions/api/README.md)
 
 ## 本地前端开发
 
@@ -34,7 +34,7 @@ npm run build
 
 ## 后端开发
 
-后端位于 `functions/api`，需要 Node.js 20+、CloudBase 环境 ID 和仅供服务端使用的 API Key。部署与运行步骤见 [API README](functions/api/README.md)。
+后端位于 `functions/api`。本地运行需要 CloudBase 环境 ID 和仅供服务端使用的 API Key。部署、环境变量和健康检查步骤见 [API README](functions/api/README.md)。
 
 ## 分支与验收
 
