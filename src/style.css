@@ -78,6 +78,7 @@ button { cursor: pointer; }
 .dialog-panel h2 { font-size: 24px; }
 .dialog-close { position: absolute; top: 13px; right: 15px; width: 32px; height: 32px; border: 0; color: var(--cream); background: transparent; font-size: 25px; line-height: 1; }
 .dialog-panel form { display: grid; gap: 15px; }
+.dialog-panel label[hidden] { display: none !important; }
 .dialog-panel label { display: grid; gap: 7px; color: rgba(241,231,210,.85); font-size: 11px; letter-spacing: .04em; }
 .dialog-panel input, .dialog-panel textarea, .dialog-panel select {
   width: 100%; min-width: 0; border: 1px solid rgba(241,231,210,.2); border-radius: 9px;
