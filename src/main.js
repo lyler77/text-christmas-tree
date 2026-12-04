@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import './style.css';
 import { treeApi, readEntryContext, buildTreeUrl, buildCredentialUrl } from './api.js';
 
@@ -14,7 +15,8 @@ scene.fog = new THREE.FogExp2('#172737', 0.035);
 const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 0.1, 100);
 camera.position.set(9.8, 7.0, 16.2);
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderPixelRatio = Math.min(devicePixelRatio || 1, 1.5);
+renderer.setPixelRatio(renderPixelRatio);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -23,7 +25,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.25;
 mount.appendChild(renderer.domElement);
 const composer = new EffectComposer(renderer);
-composer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+composer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.15));
 composer.setSize(innerWidth, innerHeight);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.78, 0.58, 0.76);
@@ -55,7 +57,7 @@ scene.add(new THREE.HemisphereLight(0xc6d9ec, 0x17251f, 1.12));
 const moon = new THREE.DirectionalLight(0xc5d9f4, 2.85);
 moon.position.set(-9, 14, 7);
 moon.castShadow = true;
-moon.shadow.mapSize.set(2048, 2048);
+moon.shadow.mapSize.set(1024, 1024);
 moon.shadow.camera.left = -13;
 moon.shadow.camera.right = 13;
 moon.shadow.camera.top = 13;
@@ -168,6 +170,7 @@ const needleMeshes = needleMats.map(mat => new THREE.InstancedMesh(needleGeo, ma
 const needleCounts = [0, 0, 0];
 const needleDummy = new THREE.Object3D();
 const branchTipAnchors = [];
+const branchGeometries = [];
 function putNeedle(slot, position, direction, length = 1) {
   needleDummy.position.copy(position);
   needleDummy.quaternion.setFromUnitVectors(axisY, direction.clone().normalize());
@@ -224,9 +227,7 @@ for (let tier = 0; tier < 10; tier++) {
     const tip = root.clone().add(radial.clone().multiplyScalar(reach)).add(new THREE.Vector3(0, -reach * (0.14 + seeded(seed + 4) * 0.07), 0));
     const mainCurve = new THREE.CatmullRomCurve3([root, mid, tip]);
     const mainRadius = Math.max(0.014, 0.052 - tier * 0.0038);
-    const mainWood = new THREE.Mesh(new THREE.TubeGeometry(mainCurve, 16, mainRadius, 6, false), branchMat);
-    mainWood.castShadow = true;
-    treeGroup.add(mainWood);
+    branchGeometries.push(new THREE.TubeGeometry(mainCurve, 16, mainRadius, 6, false));
 
     // Secondary branches are clearly visible as separate offshoots from each primary bough.
     const secondaryCount = 10;
@@ -244,11 +245,7 @@ for (let tier = 0; tier < 10; tier++) {
         anchor.clone().lerp(twigEnd, 0.48).add(new THREE.Vector3(0, 0.025, 0)),
         twigEnd
       ]);
-      const twigWood = new THREE.Mesh(
-        new THREE.TubeGeometry(twigCurve, 8, Math.max(0.008, 0.021 - tier * 0.0012), 5, false),
-        branchMat
-      );
-      treeGroup.add(twigWood);
+      branchGeometries.push(new THREE.TubeGeometry(twigCurve, 8, Math.max(0.008, 0.021 - tier * 0.0012), 5, false));
       addNeedleSpray(anchor, twigEnd, radial, tangent.clone().multiplyScalar(side), seed + twig * 13, (tier + arm + twig) % 3);
 
       // Fine tertiary branchlets grow from the secondary branch, rather than placing needles directly on the main bough.
@@ -266,10 +263,7 @@ for (let tier = 0; tier < 10; tier++) {
           sprigRoot.clone().lerp(sprigEnd, 0.52),
           sprigEnd
         ]);
-        treeGroup.add(new THREE.Mesh(
-          new THREE.TubeGeometry(sprigCurve, 5, Math.max(0.006, 0.012 - tier * 0.0007), 4, false),
-          branchMat
-        ));
+        branchGeometries.push(new THREE.TubeGeometry(sprigCurve, 5, Math.max(0.006, 0.012 - tier * 0.0007), 4, false));
         addNeedleSpray(sprigRoot, sprigEnd, radial, tangent.clone().multiplyScalar(sprigSide), seed + 300 + twig * 17 + sprig, (tier + arm + sprig) % 3);
       }
       branchTipAnchors.push({ position: twigEnd.clone(), radial: radial.clone(), tier, arm, angle });
@@ -278,10 +272,16 @@ for (let tier = 0; tier < 10; tier++) {
     branchTipAnchors.push({ position: tip.clone(), radial: radial.clone(), tier, arm, angle });
   }
 }
+const mergedBranchGeometry = mergeGeometries(branchGeometries, false);
+branchGeometries.forEach(geometry => geometry.dispose());
+const branchMesh = new THREE.Mesh(mergedBranchGeometry, branchMat);
+branchMesh.castShadow = true;
+branchMesh.receiveShadow = false;
+treeGroup.add(branchMesh);
 needleMeshes.forEach((mesh, i) => {
   mesh.count = needleCounts[i];
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
   treeGroup.add(mesh);
 });
 
@@ -289,17 +289,22 @@ const gold = new THREE.MeshStandardMaterial({ color: 0xe6bd73, metalness: 0.72, 
 const ruby = new THREE.MeshStandardMaterial({ color: 0xa83d38, metalness: 0.38, roughness: 0.22 });
 const pearl = new THREE.MeshStandardMaterial({ color: 0xe8dfc8, metalness: 0.25, roughness: 0.2 });
 const baubleGeo = new THREE.SphereGeometry(0.105, 18, 14);
-const baubles = [];
-// Ornaments are attached to actual secondary-branch tips, not scattered on an imaginary cone.
+const ornamentMatrices = [[], [], []];
+const ornamentDummy = new THREE.Object3D();
 const ornamentAnchors = branchTipAnchors.filter((anchor, index) => index % 5 === 0 && anchor.tier > 0);
 for (let i = 0; i < Math.min(58, ornamentAnchors.length); i++) {
   const anchor = ornamentAnchors[i];
-  const mesh = new THREE.Mesh(baubleGeo, [gold, ruby, pearl][i % 3]);
-  mesh.position.copy(anchor.position).add(anchor.radial.clone().multiplyScalar(0.30));
-  mesh.castShadow = true;
-  treeGroup.add(mesh);
-  baubles.push(mesh);
+  ornamentDummy.position.copy(anchor.position).add(anchor.radial.clone().multiplyScalar(0.30));
+  ornamentDummy.rotation.set(0, 0, 0); ornamentDummy.scale.setScalar(1); ornamentDummy.updateMatrix();
+  ornamentMatrices[i % 3].push(ornamentDummy.matrix.clone());
 }
+[gold, ruby, pearl].forEach((material, index) => {
+  const matrices = ornamentMatrices[index];
+  if (!matrices.length) return;
+  const batch = new THREE.InstancedMesh(baubleGeo, material, matrices.length);
+  matrices.forEach((matrix, i) => batch.setMatrixAt(i, matrix));
+  batch.computeBoundingSphere(); treeGroup.add(batch);
+});
 
 // A continuous flexible wire spirals around the actual crown envelope.
 // Its changing radius and gentle vertical sag keep it from reading as rigid crossbars.
@@ -346,10 +351,10 @@ glowCtx.fillStyle = glowGradient; glowCtx.fillRect(0, 0, 128, 128);
 const glowTexture = new THREE.CanvasTexture(glowCanvas);
 const glowMaterial = new THREE.SpriteMaterial({ map: glowTexture, color: 0xffd28a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.58 });
 const bulbSprites = [];
-const bulbMeshes = [];
-const tinyBulbs = [];
 const garlandLights = [];
-const twinkleStars = [];
+const tinyBulbMatrices = [[], [], []];
+const twinkleStarMatrices = [[], []];
+const decorationDummy = new THREE.Object3D();
 const tinyBulbGeo = new THREE.SphereGeometry(0.027, 8, 8);
 const tinyBulbMaterials = [
   new THREE.MeshStandardMaterial({ color: 0xffe9b5, emissive: 0xffb84d, emissiveIntensity: 5.2, roughness: 0.2 }),
@@ -357,21 +362,23 @@ const tinyBulbMaterials = [
   new THREE.MeshStandardMaterial({ color: 0xffd5dc, emissive: 0xff718d, emissiveIntensity: 4.2, roughness: 0.2 })
 ];
 const miniStarGeo = new THREE.OctahedronGeometry(0.052, 0);
+const largeBulbMatrices = [];
 for (let i = 0; i < 110; i += 2) {
   const anchor = branchTipAnchors[(i * 7) % branchTipAnchors.length];
   const p = anchor.position.clone().add(anchor.radial.clone().multiplyScalar(0.30));
-  const bulb = new THREE.Mesh(bulbGeo, bulbMat.clone());
-  bulb.userData.twinklePhase = i * 0.73;
-  bulb.position.copy(p);
-  treeGroup.add(bulb); bulbMeshes.push(bulb);
-  const halo = new THREE.Sprite(glowMaterial.clone());
+  decorationDummy.position.copy(p); decorationDummy.rotation.set(0, 0, 0); decorationDummy.scale.setScalar(1); decorationDummy.updateMatrix();
+  largeBulbMatrices.push(decorationDummy.matrix.clone());
+  const halo = new THREE.Sprite(glowMaterial);
   halo.position.copy(p); halo.scale.set(0.58, 0.58, 1);
   treeGroup.add(halo); bulbSprites.push(halo);
-  if (i % 8 === 0) {
+  if (i % 16 === 0) {
     const point = new THREE.PointLight(0xffc477, 2.35, 3.5, 2);
     point.position.copy(p); treeGroup.add(point); garlandLights.push(point);
   }
 }
+const largeBulbBatch = new THREE.InstancedMesh(bulbGeo, bulbMat, largeBulbMatrices.length);
+largeBulbMatrices.forEach((matrix, i) => largeBulbBatch.setMatrixAt(i, matrix));
+largeBulbBatch.computeBoundingSphere(); treeGroup.add(largeBulbBatch);
 // Fine twinkle lights and tiny star-shaped glints fill the gaps between the large bulbs.
 for (let i = 0; i < 260; i++) {
   const t = (i + 0.35) / 260;
@@ -380,21 +387,30 @@ for (let i = 0; i < 260; i++) {
   const angle = t * Math.PI * 2 * 5.4 + (i % 2 ? 0.10 : -0.10);
   const anchor = branchTipAnchors[(i * 13 + 5) % branchTipAnchors.length];
   const p = anchor.position.clone().add(anchor.radial.clone().multiplyScalar(0.28));
-  const tiny = new THREE.Mesh(tinyBulbGeo, tinyBulbMaterials[i % tinyBulbMaterials.length].clone());
-  tiny.position.copy(p);
-  tiny.userData.twinklePhase = i * 0.41;
-  treeGroup.add(tiny); tinyBulbs.push(tiny);
+  decorationDummy.position.copy(p); decorationDummy.rotation.set(0, 0, 0); decorationDummy.scale.setScalar(1); decorationDummy.updateMatrix();
+  tinyBulbMatrices[i % tinyBulbMaterials.length].push(decorationDummy.matrix.clone());
   if (i % 4 === 0) {
-    const sparkle = new THREE.Mesh(miniStarGeo, new THREE.MeshBasicMaterial({
-      color: i % 8 === 0 ? 0xffe6a8 : 0xc8e4ff,
-      transparent: true, opacity: 0.88
-    }));
-    sparkle.position.copy(p).add(anchor.radial.clone().multiplyScalar(0.035));
-    sparkle.scale.set(1, 1.35, 0.7);
-    treeGroup.add(sparkle);
-    twinkleStars.push({ mesh: sparkle, phase: i * 0.37 });
+    decorationDummy.position.copy(p).add(anchor.radial.clone().multiplyScalar(0.035));
+    decorationDummy.scale.set(1, 1.35, 0.7); decorationDummy.updateMatrix();
+    twinkleStarMatrices[i % 8 === 0 ? 0 : 1].push(decorationDummy.matrix.clone());
   }
 }
+tinyBulbMaterials.forEach((material, index) => {
+  const matrices = tinyBulbMatrices[index]; if (!matrices.length) return;
+  const batch = new THREE.InstancedMesh(tinyBulbGeo, material, matrices.length);
+  matrices.forEach((matrix, i) => batch.setMatrixAt(i, matrix));
+  batch.computeBoundingSphere(); treeGroup.add(batch);
+});
+const starGlintMaterials = [
+  new THREE.MeshBasicMaterial({ color: 0xffe6a8, transparent: true, opacity: 0.88 }),
+  new THREE.MeshBasicMaterial({ color: 0xc8e4ff, transparent: true, opacity: 0.88 })
+];
+twinkleStarMatrices.forEach((matrices, index) => {
+  if (!matrices.length) return;
+  const batch = new THREE.InstancedMesh(miniStarGeo, starGlintMaterials[index], matrices.length);
+  matrices.forEach((matrix, i) => batch.setMatrixAt(i, matrix));
+  batch.computeBoundingSphere(); treeGroup.add(batch);
+});
 
 const leader = new THREE.Mesh(
   new THREE.ConeGeometry(0.24, 1.35, 9),
@@ -1402,8 +1418,15 @@ if (entryContext.publicId) {
 
 
 const clock = new THREE.Clock();
-function render() {
-  requestAnimationFrame(render);
+let animationFrameId = 0;
+let pageVisible = !document.hidden;
+let lastFrameTime = 0;
+const targetFrameInterval = 1000 / 60;
+function render(now = performance.now()) {
+  if (!pageVisible) return;
+  animationFrameId = requestAnimationFrame(render);
+  if (now - lastFrameTime < targetFrameInterval) return;
+  lastFrameTime = now;
   const elapsed = clock.getElapsedTime();
   const positions = snow.geometry.attributes.position;
   for (let i = 0; i < snowCount; i++) {
@@ -1429,29 +1452,20 @@ function render() {
   });
   star.rotation.z = Math.sin(elapsed * 0.65) * 0.045;
   star.rotation.y = Math.atan2(camera.position.x, camera.position.z) + Math.sin(elapsed * 0.24) * 0.08;
-  baubles.forEach((b, i) => { b.rotation.y = Math.sin(elapsed * 0.5 + i) * 0.08; });
   garlandLights.forEach((light, i) => {
     light.intensity = 0.8 + (Math.sin(elapsed * 2.1 + i * 1.73) + 1) * 0.38;
   });
-  bulbMeshes.forEach((bulb, i) => {
-    const phase = bulb.userData.twinklePhase;
-    const pulse = 0.52 + (Math.sin(elapsed * 2.8 + phase) + 1) * 0.72;
-    bulb.material.emissiveIntensity = pulse * 1.9;
-  });
-  tinyBulbs.forEach((bulb, i) => {
-    const phase = bulb.userData.twinklePhase;
-    bulb.material.emissiveIntensity = 1.1 + (Math.sin(elapsed * 4.1 + phase) + 1) * 2.6;
-  });
+  bulbMat.emissiveIntensity = 1.7 + (Math.sin(elapsed * 2.8) + 1) * 0.7;
+  tinyBulbMaterials[0].emissiveIntensity = 2.0 + (Math.sin(elapsed * 3.2) + 1) * 1.5;
+  tinyBulbMaterials[1].emissiveIntensity = 1.5 + (Math.sin(elapsed * 3.6 + 1.4) + 1) * 1.1;
+  tinyBulbMaterials[2].emissiveIntensity = 1.7 + (Math.sin(elapsed * 4.0 + 2.1) + 1) * 1.2;
   bulbSprites.forEach((sprite, i) => {
     const pulse = 0.55 + (Math.sin(elapsed * 2.8 + i * 0.73) + 1) * 0.34;
     sprite.scale.setScalar(0.58 * pulse);
     sprite.material.opacity = 0.24 + pulse * 0.72;
   });
-  twinkleStars.forEach(({ mesh, phase }) => {
-    const shimmer = 0.55 + (Math.sin(elapsed * 3.2 + phase) + 1) * 0.22;
-    mesh.material.opacity = shimmer;
-    mesh.scale.setScalar(0.72 + shimmer * 0.42);
-  });
+  const starShimmer = 0.55 + (Math.sin(elapsed * 3.2) + 1) * 0.22;
+  starGlintMaterials.forEach(material => { material.opacity = starShimmer; });
   if (cameraTween) {
     const t = Math.min(1, (performance.now() - cameraTween.start) / cameraTween.duration);
     const eased = t * t * (3 - 2 * t);
@@ -1479,11 +1493,17 @@ function render() {
   composer.render();
 }
 render();
+document.addEventListener('visibilitychange', () => {
+  pageVisible = !document.hidden;
+  if (pageVisible && !animationFrameId) { lastFrameTime = 0; animationFrameId = requestAnimationFrame(render); }
+  else if (!pageVisible && animationFrameId) { cancelAnimationFrame(animationFrameId); animationFrameId = 0; }
+});
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(renderPixelRatio);
+  composer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.15));
   composer.setSize(innerWidth, innerHeight);
 });
