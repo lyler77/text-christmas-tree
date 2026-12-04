@@ -427,7 +427,7 @@ for (let i = 0; i < 260; i++) {
   const anchor = { radial };
   decorationDummy.position.copy(p); decorationDummy.rotation.set(0, 0, 0); decorationDummy.scale.setScalar(1); decorationDummy.updateMatrix();
   tinyBulbMatrices[i % tinyBulbMaterials.length].push(decorationDummy.matrix.clone());
-  if (i % 2 === 0) {
+  {
     const halo = new THREE.Sprite(glowMaterial.clone()); halo.position.copy(p); halo.scale.set(0.22, 0.22, 1);
     halo.material.color.set(i % 6 === 0 ? 0x9fcfff : (i % 3 === 0 ? 0xffa6b7 : 0xffd28a));
     treeGroup.add(halo); tinyBulbGlowAnimations.push({ sprite: halo, baseSize: 0.22, cycle: makeBreathCycle() });
@@ -570,7 +570,7 @@ const skyUniforms = { uTop:{value:new THREE.Color('#102234')}, uHorizon:{value:n
 const skyDome = new THREE.Mesh(new THREE.SphereGeometry(88, 48, 32), new THREE.ShaderMaterial({
  uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false, depthTest: false,
  vertexShader: 'varying vec3 vDirection; void main(){vDirection=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
- fragmentShader: 'varying vec3 vDirection;uniform vec3 uTop;uniform vec3 uHorizon;uniform vec3 uBottom;uniform vec3 uStarTint;float hash21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}void main(){float h=clamp(vDirection.y*0.5+0.5,0.0,1.0);vec3 sky=mix(uBottom,uHorizon,smoothstep(0.0,0.48,h));sky=mix(sky,uTop,smoothstep(0.42,1.0,h));vec2 uv=vec2(atan(vDirection.z,vDirection.x)*0.1591549+0.5,asin(clamp(vDirection.y,-1.0,1.0))*0.3183099+0.5);float a=step(0.9974,hash21(floor(uv*vec2(430.0,220.0))))*smoothstep(0.02,0.42,vDirection.y);float b=step(0.9986,hash21(floor(uv*vec2(210.0,108.0))))*smoothstep(0.08,0.55,vDirection.y);gl_FragColor=vec4(sky+uStarTint*max(a,b*1.35)*0.72,1.0);}'
+ fragmentShader: 'varying vec3 vDirection;uniform vec3 uTop;uniform vec3 uHorizon;uniform vec3 uBottom;uniform vec3 uStarTint;float hash21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}void main(){float h=clamp(vDirection.y*0.5+0.5,0.0,1.0);vec3 sky=mix(uBottom,uHorizon,smoothstep(0.0,0.48,h));sky=mix(sky,uTop,smoothstep(0.42,1.0,h));vec2 uv=vec2(atan(vDirection.z,vDirection.x)*0.1591549+0.5,asin(clamp(vDirection.y,-1.0,1.0))*0.3183099+0.5);float a=step(0.9974,hash21(floor(uv*vec2(430.0,220.0))))*smoothstep(0.02,0.42,vDirection.y);float b=step(0.9986,hash21(floor(uv*vec2(210.0,108.0))))*smoothstep(0.08,0.55,vDirection.y);gl_FragColor=vec4(sky+uStarTint*max(a,b*1.35)*0.72,1.0);\\n#include <tonemapping_fragment>\\n#include <colorspace_fragment>\\n}'
 })); skyDome.renderOrder=-100; skyDome.frustumCulled=false; scene.add(skyDome);
 
 const distantScenery = new THREE.Group();
