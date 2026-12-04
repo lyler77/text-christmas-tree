@@ -51,8 +51,8 @@ controls.maxDistance = 24;
 controls.maxPolarAngle = Math.PI * 0.48;
 controls.minPolarAngle = Math.PI * 0.12;
 
-scene.add(new THREE.HemisphereLight(0xc6d9ec, 0x263326, 2.0));
-const moon = new THREE.DirectionalLight(0xc5d9f4, 2.3);
+scene.add(new THREE.HemisphereLight(0xc6d9ec, 0x17251f, 1.12));
+const moon = new THREE.DirectionalLight(0xc5d9f4, 2.85);
 moon.position.set(-9, 14, 7);
 moon.castShadow = true;
 moon.shadow.mapSize.set(2048, 2048);
@@ -65,11 +65,12 @@ moon.shadow.camera.far = 38;
 moon.shadow.bias = -0.00018;
 moon.shadow.normalBias = 0.035;
 moon.shadow.radius = 7;
+moon.shadow.camera.updateProjectionMatrix();
 scene.add(moon);
-const warm = new THREE.PointLight(0xffc477, 95, 18, 2);
+const warm = new THREE.PointLight(0xffc477, 64, 18, 2);
 warm.position.set(4, 5, -3);
 scene.add(warm);
-const fill = new THREE.PointLight(0x8fb9d9, 42, 20, 2);
+const fill = new THREE.PointLight(0x8fb9d9, 22, 20, 2);
 fill.position.set(-5, 4, 4);
 scene.add(fill);
 
@@ -1075,17 +1076,17 @@ function setEnvironment(name) {
   environmentButtons.forEach(button => button.classList.toggle('active', button.dataset.scene === name));
   if (name === 'forest') {
     scene.background.set('#172737'); scene.fog.color.set('#172737'); scene.fog.density = 0.035;
-    ground.material.color.set('#d9e1e4'); warm.intensity = 95; hutGroup.visible = false;
+    ground.material.color.set('#d9e1e4'); warm.intensity = 52; hutGroup.visible = false;
     distantScenery.visible = true; foregroundScenery.visible = true; squareScenery.visible = false;
     cabinDetails.visible = false; marketScenery.visible = false; forestDetails.visible = true;
   } else if (name === 'cabin') {
     scene.background.set('#342a2b'); scene.fog.color.set('#342a2b'); scene.fog.density = 0.026;
-    ground.material.color.set('#b9b1a3'); warm.intensity = 190; hutGroup.visible = true;
+    ground.material.color.set('#b9b1a3'); warm.intensity = 112; hutGroup.visible = true;
     distantScenery.visible = true; foregroundScenery.visible = true; squareScenery.visible = false;
     cabinDetails.visible = true; marketScenery.visible = false; forestDetails.visible = false;
   } else {
     scene.background.set('#27313a'); scene.fog.color.set('#27313a'); scene.fog.density = 0.022;
-    ground.material.color.set('#c7d0d1'); warm.intensity = 130; hutGroup.visible = false;
+    ground.material.color.set('#c7d0d1'); warm.intensity = 78; hutGroup.visible = false;
     distantScenery.visible = false; foregroundScenery.visible = false; squareScenery.visible = true;
     cabinDetails.visible = false; marketScenery.visible = true; forestDetails.visible = false;
   }
