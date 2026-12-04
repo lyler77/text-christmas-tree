@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './style.css';
+import { treeApi, readEntryContext, buildTreeUrl, buildCredentialUrl } from './api.js';
+import { treeApi, readEntryContext, buildTreeUrl, buildCredentialUrl } from './api.js';
 
 const mount = document.querySelector('#scene');
 const scene = new THREE.Scene();
@@ -594,13 +596,7 @@ const pointer = new THREE.Vector2();
 
 const envelopeItems = [];
 const envelopeColors = [0x9f3e36, 0xc6a064, 0x315b50, 0x7c6688, 0xb7a17b];
-const envelopeWishes = [
-  ['给未来的你', '愿你在新的一年里，依然有勇气出发，也有耐心等待花开。'],
-  ['冬日来信', '愿这个冬天有热茶、有灯火，也有人认真听你说话。'],
-  ['一切顺遂', '愿你所走的路都有回响，所期待的事慢慢来到身旁。'],
-  ['给自己一点时间', '不必事事赶早。愿你自在生长，按照自己的节奏，成为喜欢的模样。'],
-  ['拆开一份惊喜', '愿平凡日子里也常有小小惊喜，愿每一次打开都遇见温柔。']
-];
+const envelopeWishes = [];
 function makeLetterTexture(titleText, bodyText) {
   const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 640;
   const ctx = canvas.getContext('2d');
@@ -623,36 +619,50 @@ function makeFold(points, material, z) {
   const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), material);
   mesh.position.z = z; mesh.material.side = THREE.DoubleSide; return mesh;
 }
-// Place all five letters deliberately on the camera-facing outer shell, not by nearest
-// arbitrary anchors. Their positions are spread vertically and horizontally across the visible crown.
+// Stable branch-slot mapping: the first five positions remain on the camera-facing
+// shell; later slots are distributed around the remaining crown.
 const viewDir = new THREE.Vector3(camera.position.x, 0, camera.position.z).normalize();
 const viewAngle = Math.atan2(viewDir.z, viewDir.x);
 const envelopeTierTargets = [1, 2.7, 4.4, 6.1, 7.7];
 const envelopeAngleOffsets = [-0.68, -0.34, 0, 0.34, 0.68];
-const usedEnvelopeAnchors = new Set();
-for (let i = 0; i < envelopeWishes.length; i++) {
-  const targetTier = envelopeTierTargets[i];
-  const targetAngle = viewAngle + envelopeAngleOffsets[i];
-  const candidates = branchTipAnchors
-    .filter(anchor => anchor.tier > 0 && anchor.position.length() > 1.15)
-    .map(anchor => {
-      const delta = Math.atan2(Math.sin(anchor.angle - targetAngle), Math.cos(anchor.angle - targetAngle));
-      const facing = anchor.radial.dot(viewDir);
-      const score = Math.abs(anchor.tier - targetTier) * 1.15 + Math.abs(delta) * 2.4 + (1 - facing) * 2.2;
-      return { anchor, score, facing };
-    })
-    .filter(entry => entry.facing > 0.45 && !usedEnvelopeAnchors.has(entry.anchor))
-    .sort((a, b) => a.score - b.score);
-  const anchor = candidates[0]?.anchor;
-  if (!anchor) throw new Error("No camera-facing branch tip for envelope "+i);
-  usedEnvelopeAnchors.add(anchor);
-  const radial = anchor.radial.clone();
-  const y = anchor.position.y - 0.12;
+const envelopeAnchors = [];
+const availableEnvelopeAnchors = branchTipAnchors
+  .filter(anchor => anchor.tier > 0 && anchor.position.length() > 1.15);
+for (let slot = 0; slot < 24; slot++) {
+  const targetTier = slot < 5 ? envelopeTierTargets[slot] : 1 + ((slot * 5) % 8);
+  const targetAngle = slot < 5
+    ? viewAngle + envelopeAngleOffsets[slot]
+    : viewAngle + ((slot - 4) / 19) * Math.PI * 2;
+  const candidates = availableEnvelopeAnchors.map(anchor => {
+    const delta = Math.atan2(Math.sin(anchor.angle - targetAngle), Math.cos(anchor.angle - targetAngle));
+    const facing = anchor.radial.dot(viewDir);
+    const score = slot < 5
+      ? Math.abs(anchor.tier - targetTier) * 1.15 + Math.abs(delta) * 2.4 + (1 - facing) * 2.2
+      : Math.abs(anchor.tier - targetTier) * 0.72 + Math.abs(delta) * 0.9 + (1 - Math.abs(facing)) * 0.12;
+    return { anchor, score, facing };
+  }).filter(entry => slot >= 5 || entry.facing > 0.45).sort((a, b) => a.score - b.score);
+  const chosen = candidates[0]?.anchor;
+  if (!chosen) break;
+  envelopeAnchors[slot] = chosen;
+  availableEnvelopeAnchors.splice(availableEnvelopeAnchors.indexOf(chosen), 1);
+}
+
+const envelopeStyleColors = {
+  'classic-red': 0x9f3e36,
+  champagne: 0xc6a064,
+  pine: 0x315b50,
+  plum: 0x7c6688,
+  kraft: 0xb7a17b
+};
+function createEnvelope(data) {
+  const slot = Number(data.branchSlot);
+  const anchor = envelopeAnchors[slot];
+  if (!anchor || envelopeItems.some(item => item.index === slot)) return null;
+  const faceDir = slot < 5 ? viewDir : anchor.radial;
   const group = new THREE.Group();
-  group.position.copy(anchor.position).add(viewDir.clone().multiplyScalar(0.78));
-  group.position.y = y;
-  // Local +Z faces the initial camera; the cord curves backward toward the supporting twig.
-  group.rotation.y = Math.atan2(viewDir.x, viewDir.z);
+  group.position.copy(anchor.position).add(faceDir.clone().multiplyScalar(slot < 5 ? 0.78 : 0.56));
+  group.position.y = anchor.position.y - 0.12;
+  group.rotation.y = Math.atan2(faceDir.x, faceDir.z);
   const cordCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-0.17, 0.31, 0.035),
     new THREE.Vector3(-0.19, 0.48, -0.48),
@@ -664,26 +674,41 @@ for (let i = 0; i < envelopeWishes.length; i++) {
   ]);
   const cord = new THREE.Mesh(new THREE.TubeGeometry(cordCurve, 18, 0.018, 6, false), new THREE.MeshStandardMaterial({ color: 0xd8bd82, metalness: 0.55, roughness: 0.35 }));
   group.add(cord);
-  const envelopeMat = new THREE.MeshStandardMaterial({ color: envelopeColors[i], roughness: 0.72, side: THREE.DoubleSide });
-  const edgeMat = new THREE.MeshStandardMaterial({ color: 0xead8b7, roughness: 0.9, side: THREE.DoubleSide });
+  const envelopeMat = new THREE.MeshStandardMaterial({
+    color: envelopeStyleColors[data.envelopeStyle] || envelopeStyleColors['classic-red'],
+    roughness: 0.72,
+    side: THREE.DoubleSide
+  });
   const backing = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.68, 0.075), envelopeMat);
   backing.castShadow = true; backing.receiveShadow = true; group.add(backing);
-  const letterMat = new THREE.MeshStandardMaterial({ map: makeLetterTexture(envelopeWishes[i][0], envelopeWishes[i][1]), roughness: 0.95, side: THREE.DoubleSide });
+  const letterMat = new THREE.MeshStandardMaterial({
+    map: makeLetterTexture(data.senderName || '一封祝福', data.content || '这封信还没有向你开放拆阅。'),
+    roughness: 0.95,
+    side: THREE.DoubleSide
+  });
   const letter = new THREE.Mesh(new THREE.PlaneGeometry(1.30, 1.62), letterMat);
   letter.position.set(0, -0.18, 0.105);
   letter.visible = false;
   group.add(letter);
-  const leftFold = makeFold([[-0.46,0.31],[0,0.02],[-0.46,-0.31]], envelopeMat, 0.052);
-  const rightFold = makeFold([[0.46,0.31],[0,-0.02],[0.46,-0.31]], envelopeMat, 0.053);
-  const bottomFold = makeFold([[-0.46,-0.31],[0,-0.02],[0.46,-0.31]], envelopeMat, 0.058);
-  group.add(leftFold, rightFold, bottomFold);
+  group.add(
+    makeFold([[-0.46,0.31],[0,0.02],[-0.46,-0.31]], envelopeMat, 0.052),
+    makeFold([[0.46,0.31],[0,-0.02],[0.46,-0.31]], envelopeMat, 0.053),
+    makeFold([[-0.46,-0.31],[0,-0.02],[0.46,-0.31]], envelopeMat, 0.058)
+  );
   const flapPivot = new THREE.Group(); flapPivot.position.set(0, 0.31, 0.075);
-  const flap = makeFold([[-0.46,0],[0.46,0],[0,-0.36]], envelopeMat, 0);
-  flapPivot.add(flap); group.add(flapPivot);
+  flapPivot.add(makeFold([[-0.46,0],[0.46,0],[0,-0.36]], envelopeMat, 0));
+  group.add(flapPivot);
   const seal = new THREE.Mesh(new THREE.SphereGeometry(0.075, 18, 12), new THREE.MeshStandardMaterial({ color: 0x8d302d, roughness: 0.5 }));
   seal.scale.set(1, 0.82, 0.35); seal.position.set(0, 0.02, 0.085); group.add(seal);
   treeGroup.add(group);
-  envelopeItems.push({ group, flapPivot, letter, seal, index: i, opened: false, openProgress: 0 });
+  const item = { group, flapPivot, letter, seal, index: slot, data, opened: false, openProgress: 0 };
+  envelopeItems.push(item);
+  return item;
+}
+function setEnvelopeData(wishes = []) {
+  for (const item of envelopeItems) treeGroup.remove(item.group);
+  envelopeItems.length = 0;
+  wishes.slice().sort((a, b) => Number(a.branchSlot) - Number(b.branchSlot)).forEach(createEnvelope);
 }
 
 let selected = null;
@@ -702,13 +727,21 @@ rotationControl.addEventListener('input', () => {
 const panel = document.querySelector('#wish-panel');
 const title = document.querySelector('#wish-title');
 const message = document.querySelector('#wish-message');
+const wishSender = document.querySelector('#wish-sender');
 const backButton = document.querySelector('#back-button');
 const intro = document.querySelector('#intro');
 
 function selectEnvelope(item) {
+  const data = item.data || {};
+  if (!data.content) {
+    showToast('这封信需要由有权限的人拆阅。');
+    return;
+  }
   selected = item;
-  const data = envelopeWishes[item.index];
-  title.textContent = data[0]; message.textContent = data[1];
+  title.textContent = data.senderName || '一封祝福';
+  message.textContent = data.content;
+  wishSender.textContent = data.senderName ? '来自 ' + data.senderName : '';
+  markWishRead(item);
   panel.hidden = false; backButton.hidden = true; intro.hidden = true;
   overviewCameraPosition.copy(camera.position);
   overviewCameraTarget.copy(controls.target);
