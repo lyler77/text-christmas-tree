@@ -2,20 +2,24 @@ import { createApp } from './app.js';
 import { CloudBaseDatabase } from './cloudbase-db.js';
 
 const apiKey = process.env.CLOUDBASE_APIKEY || process.env.CLOUDBASE_API_KEY;
-const requiredEnv = ['CLOUDBASE_ENV_ID', 'RATE_LIMIT_SECRET'];
+const envId = process.env.TCB_ENV || process.env.CLOUDBASE_ENV_ID;
 
-for (const name of requiredEnv) {
-  if (!process.env[name]) {
-    throw new Error('Missing required environment variable: ' + name);
-  }
+// CloudBase V2 provides TCB_ENV and CLOUDBASE_APIKEY when API Key injection is enabled.
+// Keep the legacy variables as local-development fallbacks.
+if (!envId) {
+  throw new Error('Missing CloudBase environment ID: expected TCB_ENV or CLOUDBASE_ENV_ID');
 }
 
 if (!apiKey) {
-  throw new Error('Missing CloudBase API Key: enable CloudBase API Key injection or set CLOUDBASE_API_KEY for local development');
+  throw new Error('Missing CloudBase API Key: enable API Key injection or set CLOUDBASE_API_KEY for local development');
 }
 
+// The injected server-side API Key is already a high-entropy secret. Use it as
+// the fallback HMAC key so V2 deployment does not require a custom env variable.
+const rateLimitSecret = process.env.RATE_LIMIT_SECRET || apiKey;
+
 const db = new CloudBaseDatabase({
-  envId: process.env.CLOUDBASE_ENV_ID,
+  envId,
   apiKey
 });
 
@@ -27,7 +31,7 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://localhost:5173,ht
 const app = createApp({
   db,
   allowedOrigins,
-  rateLimitSecret: process.env.RATE_LIMIT_SECRET
+  rateLimitSecret
 });
 
 const port = Number(process.env.PORT || 9000);
