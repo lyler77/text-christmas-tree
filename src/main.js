@@ -602,10 +602,18 @@ function makeLetterTexture(titleText, bodyText) {
   ctx.strokeStyle = '#c9b99b'; ctx.lineWidth = 3; ctx.strokeRect(24, 24, 464, 592);
   ctx.fillStyle = '#9b493e'; ctx.font = 'bold 34px Georgia, serif'; ctx.textAlign = 'center'; ctx.fillText(titleText, 256, 112);
   ctx.strokeStyle = '#c7ae83'; ctx.beginPath(); ctx.moveTo(90, 145); ctx.lineTo(422, 145); ctx.stroke();
-  ctx.fillStyle = '#51483d'; ctx.font = '25px Georgia, serif'; ctx.textAlign = 'left';
+  ctx.fillStyle = '#51483d'; ctx.font = '23px Georgia, serif'; ctx.textAlign = 'left';
+  const chars = [...String(bodyText || '')];
+  const displayBody = chars.slice(0, 96).join('') + (chars.length > 96 ? '…' : '');
   let line = '', y = 220;
-  for (const ch of [...bodyText]) { if (ctx.measureText(line + ch).width > 320) { ctx.fillText(line, 92, y); line = ch; y += 48; } else line += ch; }
-  if (line) ctx.fillText(line, 92, y);
+  for (const ch of displayBody) {
+    if (ctx.measureText(line + ch).width > 320) {
+      ctx.fillText(line, 92, y);
+      line = ch;
+      y += 38;
+    } else line += ch;
+  }
+  if (line && y <= 520) ctx.fillText(line, 92, y);
   ctx.fillStyle = '#a27b50'; ctx.font = 'italic 22px Georgia, serif'; ctx.textAlign = 'center'; ctx.fillText('Merry Christmas', 256, 550);
   const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; return texture;
 }
