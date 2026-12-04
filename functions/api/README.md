@@ -4,7 +4,7 @@
 
 ## 技术方式
 
-- Node.js 20+
+- Node.js 20.19（CloudBase 支持的运行时）
 - Express HTTP API
 - CloudBase PostgreSQL HTTP API（PostgREST RPC）
 - 不使用数据库直连地址、数据库密码或 `pg` 驱动
@@ -43,14 +43,15 @@ API 默认监听 http://localhost:9000。运行 API 前，CloudBase PostgreSQL �
 1. 使用已经创建的 CloudBase 环境和 PostgreSQL 数据库，不要另建独立 PostgreSQL 实例。
 2. 确认项目原有 `schema.sql` 已执行，表为 `trees`、`wishes`、`rate_limit_buckets`。
 3. 在 CloudBase PostgreSQL SQL 编辑器中执行本目录的 `cloudbase_rpc.sql`，创建后端专用 RPC 函数。
-4. 创建 HTTP 云函数，运行时选择 Node.js 20 或更高版本。
-5. 将本目录作为函数代码目录部署，启动脚本使用 `scf_bootstrap`。
-6. 在云函数环境变量中配置：
+4. 创建 HTTP 云函数，运行时选择 **Node.js 20.19**。
+5. 将本目录作为函数代码目录部署，启动脚本使用 `scf_bootstrap`。该脚本会通过 `/var/lang/node20/bin/node` 启动服务，并监听 `0.0.0.0:9000`。
+6. 部署包必须包含 `package.json`、`src/`、`scf_bootstrap` 和运行依赖 `node_modules/`；如果使用控制台在线安装依赖，需确认安装功能已开启且安装成功。
+7. 在云函数环境变量中配置：
    - `CLOUDBASE_ENV_ID`：CloudBase 环境 ID
    - `CLOUDBASE_API_KEY`：服务端 API Key（对应 `service_role`）
    - `RATE_LIMIT_SECRET`：随机长密钥
    - `ALLOWED_ORIGINS`：允许访问 API 的前端域名，多个值用逗号分隔
-7. 访问 `/health`，确认返回数据库 connected 后，再配置前端 API 地址。
+8. 访问 `/health`，确认返回数据库 connected 后，再配置前端 API 地址。
 
 ## 密钥安全
 
