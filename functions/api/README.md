@@ -4,7 +4,7 @@
 
 ## 技术方式
 
-- Node.js 24.11（CloudBase 云函数 V2 运行时）
+- Node.js 24.11（按当前 CloudBase 控制台可选运行时部署）
 - Express HTTP API
 - CloudBase PostgreSQL HTTP API（PostgREST RPC）
 - 不使用数据库直连地址、数据库密码或 `pg` 驱动
@@ -43,7 +43,7 @@ API 默认监听 http://localhost:9000。运行 API 前，CloudBase PostgreSQL �
 1. 使用已经创建的 CloudBase 环境和 PostgreSQL 数据库，不要另建独立 PostgreSQL 实例。
 2. 确认项目原有 `schema.sql` 已执行，表为 `trees`、`wishes`、`rate_limit_buckets`。
 3. 在 CloudBase PostgreSQL SQL 编辑器中执行本目录的 `cloudbase_rpc.sql`，创建后端专用 RPC 函数。
-4. 创建 HTTP 云函数，运行时选择 **Node.js 24.11**（如果控制台当前只提供 24.11，说明创建入口使用的是云函数 V2）。
+4. 创建 HTTP 云函数，运行时选择 **Node.js 24.11**（按控制台实际提供的版本选择）。
 5. 在本地仓库根目录同步最新分支后，进入 `functions/api`，执行 `bash scripts/package-cloudbase.sh`。脚本会按 `package-lock.json` 安装生产依赖，并生成 `dist/text-christmas-tree-api.zip`。
 6. 将该 ZIP 上传为 HTTP 云函数代码包。压缩包根目录必须直接包含 `package.json`、`package-lock.json`、`scf_bootstrap`、`src/` 和 `node_modules/`，不要把整个 `functions/api` 文件夹再套一层目录。
 7. 启动脚本通过 `/var/lang/node24/bin/node` 启动服务，并监听 `0.0.0.0:9000`。云函数端口配置需与 9000 一致。
