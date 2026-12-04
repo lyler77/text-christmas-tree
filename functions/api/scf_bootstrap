@@ -1,3 +1,5 @@
 #!/bin/bash
 set -e
-node src/server.js
+export PORT=9000
+export NODE_ENV=production
+/var/lang/node20/bin/node src/server.js
