@@ -16,7 +16,7 @@
 
 `浏览器 → SCF Web 函数（公网函数 URL）→ Express API → CloudBase PostgreSQL REST RPC`
 
-- 前端：Vite + Three.js，构建产物为静态文件。
+- 前端：Vite + Three.js，构建产物为静态文件；`src/api.js` 封装 SCF API 请求，默认指向当前函数 URL，可通过 `VITE_API_BASE_URL` 覆盖。
 - API：Node.js 20.19 Web 函数，使用 `scf_bootstrap` 启动，监听 `0.0.0.0:9000`。
 - 数据库：复用现有 CloudBase PostgreSQL，不新建实例、不迁移数据。
 - 数据访问：CloudBase PostgreSQL HTTP API 的 PostgREST RPC；不使用数据库直连地址或密码。
@@ -120,7 +120,7 @@
 - 收集型的阅读凭证与管理凭证对应同一主体；赠送型为收件人生成独立阅读凭证。
 - 服务端分别存储 `owner_token_hash` 与 `reader_token_hash`，不保存明文。
 - 管理链接与阅读链接使用 URL fragment 携带凭证，避免凭证进入 HTTP 请求路径、Referer 和常规服务端访问日志。
-- 前端首次读取 fragment 后应尽快清理地址栏，并将 token 放入当前会话。
+- 前端首次读取 fragment 后立即清理地址栏，将 token 放入 `sessionStorage`；链接保留非敏感的 `access=manage/read` 角色标记，以便同一标签页刷新后恢复会话。公开分享链接不带该标记，也不会因为同一标签页曾打开管理链接而自动继承管理权限。
 - 公开链接不授予管理或阅读权限。
 - 凭证遗失时，首版不支持找回；创建流程必须提示用户妥善保存对应链接。
 
