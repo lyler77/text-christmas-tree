@@ -357,8 +357,9 @@ const garland = new THREE.Mesh(
 garland.castShadow = true;
 treeGroup.add(garland);
 const bulbGeo = new THREE.SphereGeometry(0.060, 12, 10);
+const GLOW_EMISSIVE_BASE = 2.2;
 const bulbMat = new THREE.MeshStandardMaterial({
-  color: 0xffedc2, emissive: 0xffa52f, emissiveIntensity: 2.4,
+  color: 0xffedc2, emissive: 0xffa52f, emissiveIntensity: GLOW_EMISSIVE_BASE,
   roughness: 0.22, metalness: 0.05
 });
 const glowCanvas = document.createElement('canvas');
@@ -378,15 +379,19 @@ const twinkleStarMatrices = [[], []];
 const decorationDummy = new THREE.Object3D();
 const tinyBulbGeo = new THREE.SphereGeometry(0.027, 8, 8);
 const tinyBulbMaterials = [
-  new THREE.MeshStandardMaterial({ color: 0xffe9b5, emissive: 0xffb84d, emissiveIntensity: 5.2, roughness: 0.2 }),
-  new THREE.MeshStandardMaterial({ color: 0xd8eaff, emissive: 0x83bfff, emissiveIntensity: 3.8, roughness: 0.2 }),
-  new THREE.MeshStandardMaterial({ color: 0xffd5dc, emissive: 0xff718d, emissiveIntensity: 4.2, roughness: 0.2 })
+  new THREE.MeshStandardMaterial({ color: 0xffe9b5, emissive: 0xffb84d, emissiveIntensity: GLOW_EMISSIVE_BASE, roughness: 0.2 }),
+  new THREE.MeshStandardMaterial({ color: 0xd8eaff, emissive: 0x83bfff, emissiveIntensity: GLOW_EMISSIVE_BASE, roughness: 0.2 }),
+  new THREE.MeshStandardMaterial({ color: 0xffd5dc, emissive: 0xff718d, emissiveIntensity: GLOW_EMISSIVE_BASE, roughness: 0.2 })
 ];
 const miniStarGeo = new THREE.OctahedronGeometry(0.052, 0);
 const largeBulbMatrices = [];
 for (let i = 0; i < 110; i += 2) {
-  const anchor = branchTipAnchors[(i * 7) % branchTipAnchors.length];
-  const p = anchor.position.clone().add(anchor.radial.clone().multiplyScalar(0.30));
+  const t = i / 110;
+  const y = 1.12 + t * 5.92;
+  const angle = t * Math.PI * 2 * garlandTurns + 0.35;
+  const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+  const p = radial.clone().multiplyScalar(crownRadiusAtY(y) + 0.32);
+  p.y = y;
   decorationDummy.position.copy(p); decorationDummy.rotation.set(0, 0, 0); decorationDummy.scale.setScalar(1); decorationDummy.updateMatrix();
   largeBulbMatrices.push(decorationDummy.matrix.clone());
   const halo = new THREE.Sprite(glowMaterial);
@@ -439,7 +444,29 @@ const leader = new THREE.Mesh(
   new THREE.MeshStandardMaterial({ color: 0x1b5138, roughness: 0.88 })
 );
 leader.position.y = 7.22;
+leader.renderOrder = 1;
 treeGroup.add(leader);
+// A compact cluster of fresh branchlets visually cradles the star at the crown tip.
+const starSupport = new THREE.Group();
+for (let i = 0; i < 5; i++) {
+  const angle = i / 5 * Math.PI * 2;
+  const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+  const start = new THREE.Vector3(radial.x * 0.08, 7.30, radial.z * 0.08);
+  const end = new THREE.Vector3(radial.x * 0.40, 7.52 - (i % 2) * 0.05, radial.z * 0.40);
+  const curve = new THREE.CatmullRomCurve3([start, start.clone().lerp(end, 0.5).add(new THREE.Vector3(0, 0.035, 0)), end]);
+  const twig = new THREE.Mesh(new THREE.TubeGeometry(curve, 7, 0.012, 5, false), branchMat);
+  twig.renderOrder = 2; starSupport.add(twig);
+  for (let n = 0; n < 4; n++) {
+    const point = curve.getPoint(0.25 + n * 0.17);
+    const dir = radial.clone().add(new THREE.Vector3(0, 0.24 - n * 0.08, 0)).normalize();
+    const needle = new THREE.Mesh(needleGeo, needleMats[(i + n) % 3]);
+    needle.position.copy(point).add(dir.clone().multiplyScalar(0.045));
+    needle.quaternion.setFromUnitVectors(axisY, dir);
+    needle.scale.set(0.48, 0.62, 0.48);
+    needle.renderOrder = 2; starSupport.add(needle);
+  }
+}
+treeGroup.add(starSupport);
 // A dimensional five-point heirloom star: beveled gold body, raised center and inset details.
 const starShape = new THREE.Shape();
 for (let i = 0; i < 10; i++) {
@@ -457,14 +484,15 @@ const starGeometry = new THREE.ExtrudeGeometry(starShape, {
 starGeometry.center();
 const star = new THREE.Group();
 const starBody = new THREE.Mesh(starGeometry, new THREE.MeshStandardMaterial({
-  color: 0xffd77e, emissive: 0xffc45e, emissiveIntensity: 2.15,
+  color: 0xffd77e, emissive: 0xffc45e, emissiveIntensity: GLOW_EMISSIVE_BASE,
   metalness: 0.86, roughness: 0.16
 }));
 starBody.castShadow = true;
 starBody.receiveShadow = true;
+starBody.renderOrder = 9;
 star.add(starBody);
 const starCenter = new THREE.Mesh(new THREE.SphereGeometry(0.105, 20, 16), new THREE.MeshStandardMaterial({
-  color: 0xfff0c4, emissive: 0xffc75d, emissiveIntensity: 1.4,
+  color: 0xfff0c4, emissive: 0xffc75d, emissiveIntensity: GLOW_EMISSIVE_BASE,
   metalness: 0.55, roughness: 0.16
 }));
 starCenter.position.z = 0.115;
@@ -483,8 +511,10 @@ treeGroup.add(star);
 const starHalo = new THREE.Sprite(glowMaterial.clone());
 starHalo.position.set(0, 8.08, 0.015);
 starHalo.scale.set(2.35, 2.35, 1);
-starHalo.material.opacity = 0.92;
+starHalo.material.opacity = 0.82;
 starHalo.material.depthWrite = false;
+starHalo.material.depthTest = false;
+starHalo.renderOrder = 10;
 treeGroup.add(starHalo);
 const starLight = new THREE.PointLight(0xffd28a, 24, 6.8, 2);
 starLight.position.set(0, 7.82, 0.08);
@@ -852,7 +882,7 @@ function createEnvelope(data) {
 
   // Convert the actual branch tip into envelope-local coordinates: the cord
   // begins at this point, making the branch the visible load-bearing support.
-  const branchTie = anchor.position.clone().sub(group.position);
+  const branchTie = anchor.position.clone().sub(group.position).divideScalar(scale);
   branchTie.applyAxisAngle(new THREE.Vector3(0, 1, 0), -faceRotation);
   const cordMat = new THREE.MeshStandardMaterial({ color: 0xa52e35, roughness: 0.72, metalness: 0.015 });
   const cordPoints = [
@@ -1512,10 +1542,11 @@ function render(now = performance.now()) {
   garlandLights.forEach((light, i) => {
     light.intensity = 0.8 + (Math.sin(elapsed * 2.1 + i * 1.73) + 1) * 0.38;
   });
-  bulbMat.emissiveIntensity = 1.7 + (Math.sin(elapsed * 2.8) + 1) * 0.7;
-  tinyBulbMaterials[0].emissiveIntensity = 2.0 + (Math.sin(elapsed * 3.2) + 1) * 1.5;
-  tinyBulbMaterials[1].emissiveIntensity = 1.5 + (Math.sin(elapsed * 3.6 + 1.4) + 1) * 1.1;
-  tinyBulbMaterials[2].emissiveIntensity = 1.7 + (Math.sin(elapsed * 4.0 + 2.1) + 1) * 1.2;
+  const unifiedGlowPulse = GLOW_EMISSIVE_BASE + (Math.sin(elapsed * 2.8) + 1) * 0.42;
+  bulbMat.emissiveIntensity = unifiedGlowPulse;
+  tinyBulbMaterials.forEach(material => { material.emissiveIntensity = unifiedGlowPulse; });
+  starBody.material.emissiveIntensity = unifiedGlowPulse;
+  starCenter.material.emissiveIntensity = unifiedGlowPulse;
   bulbSprites.forEach((sprite, i) => {
     const pulse = 0.55 + (Math.sin(elapsed * 2.8 + i * 0.73) + 1) * 0.34;
     sprite.scale.setScalar(0.58 * pulse);
