@@ -859,13 +859,17 @@ for (let slot = 0; slot < 24; slot++) {
     const angular = Math.abs(Math.atan2(Math.sin(prior.anchor.angle - entry.anchor.angle), Math.cos(prior.anchor.angle - entry.anchor.angle)));
     return dy < 0.62 && angular < 0.30;
   });
-  for (const offset of [0.84, 1.08, 1.34]) {
+  for (const offset of [0.84, 1.08, 1.34, 1.58]) {
     chosenEntry = candidates.find(entry => spacingAllows(entry) && (
       slot >= 5 || envelopeAnchorVisible(entry.anchor, entry.scale, offset)
     ));
     if (chosenEntry) { chosenEntry.radialOffset = offset; break; }
   }
-  if (!chosenEntry) chosenEntry = candidates.find(spacingAllows) || candidates[0];
+  if (!chosenEntry) {
+    chosenEntry = candidates.find(spacingAllows) || candidates[0];
+    // Last-resort placement prioritizes an unobstructed front face over compact spacing.
+    if (chosenEntry && slot < 5) chosenEntry.radialOffset = 1.58;
+  }
   if (!chosenEntry) break;
   envelopeAnchors[slot] = chosenEntry.anchor;
   envelopeSurfaceOffsets[slot] = chosenEntry.radialOffset;
