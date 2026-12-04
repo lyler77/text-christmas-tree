@@ -64,7 +64,7 @@ button { cursor: pointer; }
 }
 .wish-panel[hidden], .back-button[hidden], .intro[hidden], .dialog-panel[hidden], .toast[hidden] { display: none; }
 .wish-panel h2, .dialog-panel h2 { margin: 0 0 15px; color: #f1d8a9; font-family: 'Noto Serif SC', 'Songti SC', serif; font-size: 25px; font-weight: 400; }
-.wish-panel p:last-of-type { margin: 0; color: rgba(245,239,225,.86); font-family: 'Noto Serif SC', 'Songti SC', serif; font-size: 14px; line-height: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wish-panel #wish-message { margin: 0; color: rgba(245,239,225,.86); font-family: 'Noto Serif SC', 'Songti SC', serif; font-size: 14px; line-height: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
 .wish-sender { margin: 18px 0 0; color: var(--gold); font-size: 11px; text-align: right; }
 .back-button { position: absolute; top: 88px; left: 42px; z-index: 3; padding: 10px 15px; border: 1px solid rgba(241,231,210,.24); border-radius: 999px; color: var(--cream); background: rgba(12,22,30,.62); backdrop-filter: blur(12px); cursor: pointer; font-size: 11px; }
 .back-button:hover { background: rgba(12,22,30,.85); }
