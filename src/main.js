@@ -167,11 +167,11 @@ scene.add(treePivot);
 treeGroup.add(trunk);
 
 // Natural pine crown built from layered boughs and thousands of individual needles.
-const branchMat = new THREE.MeshStandardMaterial({ color: 0x493b2b, roughness: 1 });
+const branchMat = new THREE.MeshStandardMaterial({ color: 0x3e3328, roughness: 1 });
 const needleMats = [
-  new THREE.MeshStandardMaterial({ color: 0x103629, roughness: 0.78, metalness: 0.025 }),
-  new THREE.MeshStandardMaterial({ color: 0x195039, roughness: 0.76, metalness: 0.025 }),
-  new THREE.MeshStandardMaterial({ color: 0x286342, roughness: 0.74, metalness: 0.02 })
+  new THREE.MeshStandardMaterial({ color: 0x0c2f24, roughness: 0.80, metalness: 0.02 }),
+  new THREE.MeshStandardMaterial({ color: 0x16462f, roughness: 0.78, metalness: 0.02 }),
+  new THREE.MeshStandardMaterial({ color: 0x23583b, roughness: 0.76, metalness: 0.02 })
 ];
 const axisY = new THREE.Vector3(0, 1, 0);
 const seeded = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
