@@ -574,14 +574,38 @@ const skyDome = new THREE.Mesh(new THREE.SphereGeometry(88, 48, 32), new THREE.S
 })); skyDome.renderOrder=-100; skyDome.frustumCulled=false; scene.add(skyDome);
 
 const distantScenery = new THREE.Group();
-const mountainMat = new THREE.MeshStandardMaterial({ color: 0x344956, roughness: 1, flatShading: true });
-const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xcbd8dc, roughness: 1 });
+// Vertex colour gives each distant peak a dark blue foothill, a muted slate shoulder,
+// and a cold snow-lit summit instead of a flat white paper-cutout cap.
+const mountainMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, vertexColors: true });
+const snowCapMat = new THREE.MeshStandardMaterial({
+  color: 0x91a8b8, emissive: 0x142838, emissiveIntensity: 0.12, roughness: 0.96
+});
+const mountainBaseColor = new THREE.Color(0x192f42);
+const mountainShoulderColor = new THREE.Color(0x3b586d);
+const mountainSnowColor = new THREE.Color(0x829eaf);
+function applyMountainGradient(geometry, height) {
+  const positions = geometry.attributes.position;
+  const colors = new Float32Array(positions.count * 3);
+  const color = new THREE.Color();
+  for (let i = 0; i < positions.count; i++) {
+    const elevation = THREE.MathUtils.clamp(positions.getY(i) / height + 0.5, 0, 1);
+    if (elevation < 0.68) {
+      color.copy(mountainBaseColor).lerp(mountainShoulderColor, THREE.MathUtils.smoothstep(elevation, 0.04, 0.72));
+    } else {
+      color.copy(mountainShoulderColor).lerp(mountainSnowColor, THREE.MathUtils.smoothstep(elevation, 0.68, 1));
+    }
+    color.toArray(colors, i * 3);
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+}
 for (let i = 0; i < 9; i++) {
   const x = -17 + i * 4.2, depth = -13 - (i % 3) * 1.8;
   const height = 4.4 + seeded(i + 800) * 3.6;
-  const peak = new THREE.Mesh(new THREE.ConeGeometry(3.4 + seeded(i + 820), height, 5), mountainMat);
+  const mountainGeometry = new THREE.ConeGeometry(3.4 + seeded(i + 820), height, 7, 5);
+  applyMountainGradient(mountainGeometry, height);
+  const peak = new THREE.Mesh(mountainGeometry, mountainMat);
   peak.position.set(x, height * 0.42 - 0.2, depth); peak.rotation.y = i * 0.7; distantScenery.add(peak);
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(1.35 + seeded(i + 830) * 0.6, height * 0.34, 5), snowCapMat);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(1.35 + seeded(i + 830) * 0.6, height * 0.34, 7, 2), snowCapMat);
   cap.position.set(x, height * 0.80, depth + 0.05); cap.rotation.y = peak.rotation.y; distantScenery.add(cap);
 }
 const groveMats = [
@@ -601,7 +625,7 @@ for (let i = 0; i < 22; i++) {
   }
   fir.position.set(x, 0, z); fir.scale.setScalar(0.78 + seeded(i + 950) * 0.42); distantScenery.add(fir);
 }
-const farRidgeMat = new THREE.MeshStandardMaterial({ color: 0x263b49, roughness: 1, flatShading: true });
+const farRidgeMat = new THREE.MeshStandardMaterial({ color: 0x1d3243, roughness: 1, flatShading: true });
 for (let i = 0; i < 13; i++) {
   const x = -24 + i * 4.0, h = 3.0 + seeded(i + 1880) * 3.2;
   const peak = new THREE.Mesh(new THREE.ConeGeometry(3.2 + seeded(i + 1890), h, 6), farRidgeMat);
