@@ -214,7 +214,7 @@ function addNeedleSpray(start, end, radial, tangent, seed, slot) {
     for (let k = 0; k < fan.length; k++) {
       const d = fan[k].add(along.clone().multiplyScalar((seeded(seed + n * 9 + k) - 0.5) * 0.30)).normalize();
       const offset = d.clone().multiplyScalar(0.055 + fullness * 0.055);
-      putNeedle((slot + k + n) % 3, center.clone().add(offset), d, 0.86 + seeded(seed + k * 17 + n) * 0.52);
+      putNeedle((slot + k + n) % 3, center.clone().add(offset), d, 0.68 + seeded(seed + k * 17 + n) * 0.82);
     }
   }
 }
@@ -222,19 +222,19 @@ function addNeedleSpray(start, end, radial, tangent, seed, slot) {
 // Layered spruce architecture: a slim continuous trunk, broad primary boughs,
 // abundant secondary branches, then fine tertiary sprays carrying the needles.
 for (let tier = 0; tier < 10; tier++) {
-  const y = 1.42 + tier * 0.62;
+  const y = 1.42 + tier * 0.65;
   const tierProgress = tier / 9;
-  const crownRadius = 2.98 * Math.pow(1 - tierProgress * 0.96, 0.78);
+  const crownRadius = 2.82 * Math.pow(1 - tierProgress * 0.965, 0.80);
   const armCount = tier < 2 ? 14 : 13;
   for (let arm = 0; arm < armCount; arm++) {
     const seed = tier * 101 + arm * 23;
     const angle = arm / armCount * Math.PI * 2 + tier * 0.31 + (seeded(seed) - 0.5) * 0.16;
     const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
     const tangent = new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle));
-    const reach = crownRadius * (0.94 + seeded(seed + 2) * 0.08);
+    const reach = crownRadius * (0.91 + seeded(seed + 2) * 0.16);
     const root = new THREE.Vector3(radial.x * 0.22, y, radial.z * 0.22);
     const mid = root.clone().add(radial.clone().multiplyScalar(reach * 0.56)).add(new THREE.Vector3(0, -reach * 0.025, 0));
-    const tip = root.clone().add(radial.clone().multiplyScalar(reach)).add(new THREE.Vector3(0, -reach * (0.14 + seeded(seed + 4) * 0.07), 0));
+    const tip = root.clone().add(radial.clone().multiplyScalar(reach)).add(new THREE.Vector3(0, -reach * (0.12 + seeded(seed + 4) * 0.12), 0));
     const mainCurve = new THREE.CatmullRomCurve3([root, mid, tip]);
     const mainRadius = Math.max(0.014, 0.052 - tier * 0.0038);
     branchGeometries.push(new THREE.TubeGeometry(mainCurve, 16, mainRadius, 6, false));
@@ -283,8 +283,8 @@ for (let tier = 0; tier < 10; tier++) {
   }
 }
 function crownRadiusAtY(y) {
-  const progress = THREE.MathUtils.clamp((y - 1.42) / 5.58, 0, 1);
-  return 0.22 + 2.98 * Math.pow(Math.max(0.001, 1 - progress * 0.96), 0.78);
+  const progress = THREE.MathUtils.clamp((y - 1.42) / 5.85, 0, 1);
+  return 0.18 + 2.82 * Math.pow(Math.max(0.001, 1 - progress * 0.965), 0.80);
 }
 function crownSurfaceNormal(y, radial) {
   const epsilon = 0.025;
@@ -319,7 +319,7 @@ const ornamentRings = [
 ];
 let ornamentIndex = 0;
 for (const ring of ornamentRings) {
-  const y = 1.42 + ring.tier * 0.62;
+  const y = 1.42 + ring.tier * 0.65;
   const radius = crownRadiusAtY(y) + 0.16;
   const phase = ring.tier * 0.37;
   for (let j = 0; j < ring.count; j++) {
@@ -343,19 +343,18 @@ for (const ring of ornamentRings) {
 // Its changing radius and gentle vertical sag keep it from reading as rigid crossbars.
 const garlandPoints = [];
 const garlandTurns = 6.4;
-for (let i = 0; i <= 520; i++) {
-  const t = i / 520;
-  const y = 1.12 + t * 5.92;
+function garlandPosition(t, radialOffset = 0) {
+  const y = 1.12 + t * 6.20;
   const crownRadius = crownRadiusAtY(y);
   const angle = t * Math.PI * 2 * garlandTurns + 0.35;
-  const sag = 0.075 * (0.5 - 0.5 * Math.cos(t * Math.PI * 2 * garlandTurns));
-  const radius = crownRadius + 0.26;
-  garlandPoints.push(new THREE.Vector3(
-    Math.cos(angle) * radius,
-    y - sag,
-    Math.sin(angle) * radius
-  ));
+  // A little extra slack and two slow, offset waves break the rigid crossbar rhythm.
+  const sag = 0.15 * (0.5 - 0.5 * Math.cos(t * Math.PI * 2 * garlandTurns))
+    + 0.035 * Math.sin(t * Math.PI * 2 * 1.7 + 0.4);
+  const radius = crownRadius + 0.25
+    + 0.035 * Math.sin(t * Math.PI * 2 * 1.35 + 0.8) + radialOffset;
+  return new THREE.Vector3(Math.cos(angle) * radius, y - sag, Math.sin(angle) * radius);
 }
+for (let i = 0; i <= 520; i++) garlandPoints.push(garlandPosition(i / 520));
 const garlandCurve = new THREE.CatmullRomCurve3(garlandPoints, false, 'centripetal', 0.42);
 const garland = new THREE.Mesh(
   new THREE.TubeGeometry(garlandCurve, 900, 0.017, 7, false),
@@ -401,11 +400,7 @@ const miniStarGeo = new THREE.OctahedronGeometry(0.052, 0);
 const largeBulbMatrices = [];
 for (let i = 0; i < 110; i += 2) {
   const t = i / 110;
-  const y = 1.12 + t * 5.92;
-  const angle = t * Math.PI * 2 * garlandTurns + 0.35;
-  const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
-  const p = radial.clone().multiplyScalar(crownRadiusAtY(y) + 0.32);
-  p.y = y;
+  const p = garlandPosition(t, 0.06);
   decorationDummy.position.copy(p); decorationDummy.rotation.set(0, 0, 0); decorationDummy.scale.setScalar(1); decorationDummy.updateMatrix();
   largeBulbMatrices.push(decorationDummy.matrix.clone());
   const halo = new THREE.Sprite(glowMaterial.clone());
@@ -424,7 +419,7 @@ largeBulbBatch.computeBoundingSphere(); treeGroup.add(largeBulbBatch);
 // Fine twinkle lights and tiny star-shaped glints fill the gaps between the large bulbs.
 for (let i = 0; i < 260; i++) {
   const t = (i + 0.35) / 260;
-  const y = 1.58 + t * 5.38;
+  const y = 1.58 + t * 5.65;
   const angle = t * Math.PI * 2 * 5.4 + (i % 2 ? 0.10 : -0.10);
   const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
   const p = radial.clone().multiplyScalar(crownRadiusAtY(y) + 0.23);
@@ -464,7 +459,7 @@ const leader = new THREE.Mesh(
   new THREE.ConeGeometry(0.24, 1.35, 9),
   new THREE.MeshStandardMaterial({ color: 0x1b5138, roughness: 0.88 })
 );
-leader.position.y = 7.22;
+leader.position.y = 7.49;
 leader.renderOrder = 1;
 treeGroup.add(leader);
 // A compact cluster of fresh branchlets visually cradles the star at the crown tip.
@@ -472,8 +467,8 @@ const starSupport = new THREE.Group();
 for (let i = 0; i < 5; i++) {
   const angle = i / 5 * Math.PI * 2;
   const radial = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
-  const start = new THREE.Vector3(radial.x * 0.08, 7.30, radial.z * 0.08);
-  const end = new THREE.Vector3(radial.x * 0.40, 7.52 - (i % 2) * 0.05, radial.z * 0.40);
+  const start = new THREE.Vector3(radial.x * 0.08, 7.57, radial.z * 0.08);
+  const end = new THREE.Vector3(radial.x * 0.40, 7.79 - (i % 2) * 0.05, radial.z * 0.40);
   const curve = new THREE.CatmullRomCurve3([start, start.clone().lerp(end, 0.5).add(new THREE.Vector3(0, 0.035, 0)), end]);
   const twig = new THREE.Mesh(new THREE.TubeGeometry(curve, 7, 0.012, 5, false), branchMat);
   twig.renderOrder = 2; starSupport.add(twig);
@@ -526,12 +521,12 @@ for (let i = 0; i < 5; i++) {
   bead.position.set(Math.cos(angle) * 0.34, Math.sin(angle) * 0.34, 0.11);
   star.add(bead);
 }
-star.position.set(0, 8.08, 0);
+star.position.set(0, 8.35, 0);
 star.scale.setScalar(0.78);
 star.rotation.y = Math.atan2(camera.position.x, camera.position.z);
 treeGroup.add(star);
 const starHalo = new THREE.Sprite(glowMaterial.clone());
-starHalo.position.set(0, 8.08, 0.015);
+starHalo.position.set(0, 8.35, 0.015);
 starHalo.scale.set(1.28, 1.28, 1);
 starHalo.material.opacity = 0.24;
 starHalo.material.depthWrite = false;
@@ -539,7 +534,7 @@ starHalo.material.depthTest = false;
 starHalo.renderOrder = 10;
 treeGroup.add(starHalo);
 const starLight = new THREE.PointLight(0xffd28a, 10.5, 4.8, 2);
-starLight.position.set(0, 7.82, 0.08);
+starLight.position.set(0, 8.09, 0.08);
 starLight.castShadow = false;
 treeGroup.add(starLight);
 
