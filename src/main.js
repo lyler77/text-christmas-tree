@@ -986,6 +986,7 @@ function createEnvelope(data) {
   const envelopeMat = new THREE.MeshPhysicalMaterial({
     color: envelopeStyleColors[data.envelopeStyle] || envelopeStyleColors['classic-red'],
     roughness: 0.82, metalness: 0, side: THREE.DoubleSide,
+    emissive: 0x4c3014, emissiveIntensity: 0,
     sheen: 0.22, sheenRoughness: 0.82, clearcoat: 0.04
   });
   const paperGeometry = new THREE.PlaneGeometry(0.94, 0.70, 18, 14);
@@ -1632,7 +1633,6 @@ function render(now = performance.now()) {
     item.hover += ((item === hoveredEnvelope && !selected ? 1 : 0) - item.hover) * 0.18;
     item.clickPulse *= 0.82;
     item.group.scale.setScalar(item.baseScale * (1 + item.hover * 0.035 + item.clickPulse * 0.065));
-    item.hoverMaterial.emissive.setHex(0x4c3014);
     item.hoverMaterial.emissiveIntensity = item.hover * 0.22;
   });
   star.rotation.z = Math.sin(elapsed * 0.52) * 0.032;
