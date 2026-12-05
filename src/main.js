@@ -39,6 +39,9 @@ function configureControls(target) {
   controls.target.copy(target);
   controls.enableDamping = true;
   controls.dampingFactor = 0.055;
+  // The camera remains fixed in yaw; pointer dragging rotates the tree, not the world.
+  controls.enableRotate = false;
+  controls.enablePan = false;
   // The reading view is intentionally much closer than the overview controls allow.
   controls.minDistance = selected ? 1.2 : 7;
   controls.maxDistance = 24;
@@ -48,6 +51,8 @@ function configureControls(target) {
 }
 controls.enableDamping = true;
 controls.dampingFactor = 0.055;
+controls.enableRotate = false;
+controls.enablePan = false;
 controls.minDistance = 7;
 controls.maxDistance = 24;
 controls.maxPolarAngle = Math.PI * 0.48;
@@ -1129,7 +1134,7 @@ function createEnvelope(data) {
     if (node.isMesh) node.renderOrder = node.userData.blocksEnvelopeHit ? 6 : 5;
   });
   treeGroup.add(group);
-  const item = { group, flapPivot, letter, seal, index: slot, data, opened: false, openProgress: 0, baseScale: scale, hover: 0, clickPulse: 0 };
+  const item = { group, flapPivot, letter, seal, hoverMaterial: envelopeMat, index: slot, data, opened: false, openProgress: 0, baseScale: scale, hover: 0, clickPulse: 0 };
   envelopeItems.push(item);
   return item;
 }
@@ -1180,13 +1185,12 @@ function selectEnvelope(item) {
   item.opened = true;
   item.letter.visible = true;
 
-  // Turn the whole tree in place until this envelope faces the camera.
-  const envelopeAngle = Math.atan2(item.group.position.z, item.group.position.x);
-  const cameraAngle = Math.atan2(
-    overviewCameraPosition.z - overviewCameraTarget.z,
-    overviewCameraPosition.x - overviewCameraTarget.x
-  );
-  const targetRotation = envelopeAngle - cameraAngle;
+  // Rotate the tree until this envelope's fixed local front (+Z) faces the camera.
+  // The envelope itself never billboards toward the camera; its orientation belongs to the tree.
+  const cameraDirection = overviewCameraPosition.clone().sub(overviewCameraTarget);
+  cameraDirection.y = 0;
+  const cameraYaw = Math.atan2(cameraDirection.x, cameraDirection.z);
+  const targetRotation = cameraYaw - item.group.rotation.y;
   const rotationDelta = Math.atan2(
     Math.sin(targetRotation - treePivot.rotation.y),
     Math.cos(targetRotation - treePivot.rotation.y)
@@ -1232,6 +1236,34 @@ function hitEnvelope(event, item = null) {
   if (!nearest || nearest.object.userData.blocksEnvelopeHit) return [];
   return [nearest];
 }
+let treeDrag = null;
+const finishTreeDrag = (event) => {
+  if (!treeDrag || (event && event.pointerId !== treeDrag.pointerId)) return;
+  treeDrag = null;
+  renderer.domElement.style.cursor = 'grab';
+};
+renderer.domElement.addEventListener('pointerdown', (event) => {
+  if (selected || event.button !== 0) return;
+  // Envelope clicks retain priority; empty-space drags rotate only the tree.
+  if (hitEnvelope(event).length) return;
+  treeDrag = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startRotation: treePivot.rotation.y,
+    moved: false
+  };
+  renderer.domElement.setPointerCapture?.(event.pointerId);
+  renderer.domElement.style.cursor = 'grabbing';
+});
+renderer.domElement.addEventListener('pointermove', (event) => {
+  if (!treeDrag || event.pointerId !== treeDrag.pointerId) return;
+  const deltaX = event.clientX - treeDrag.startX;
+  if (Math.abs(deltaX) > 3) treeDrag.moved = true;
+  if (treeDrag.moved) treePivot.rotation.y = treeDrag.startRotation + deltaX * 0.008;
+});
+renderer.domElement.addEventListener('pointerup', finishTreeDrag);
+renderer.domElement.addEventListener('pointercancel', finishTreeDrag);
+renderer.domElement.addEventListener('lostpointercapture', finishTreeDrag);
 renderer.domElement.addEventListener('pointerdown', (event) => {
   if (selected) {
     // Clicking anywhere outside the open envelope dismisses the letter and returns to the tree.
@@ -1250,13 +1282,14 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
   }
 });
 renderer.domElement.addEventListener('pointermove', (event) => {
+  if (treeDrag) return;
   if (selected) { hoveredEnvelope = null; renderer.domElement.style.cursor = 'default'; return; }
   const hits = hitEnvelope(event);
   if (hits.length) { let node=hits[0].object; hoveredEnvelope=envelopeItems.find(entry=>{let current=node;while(current){if(current===entry.group)return true;current=current.parent;}return false;})||null; }
   else hoveredEnvelope=null;
   renderer.domElement.style.cursor = hoveredEnvelope ? 'pointer' : 'grab';
 });
-renderer.domElement.addEventListener('pointerleave',()=>{hoveredEnvelope=null;});
+renderer.domElement.addEventListener('pointerleave',()=>{hoveredEnvelope=null;if(!treeDrag)renderer.domElement.style.cursor='grab';});
 // Any click outside the 3D canvas (including the reading panel) dismisses the letter.
 document.addEventListener('pointerdown', (event) => {
   if (selected && event.target !== renderer.domElement) closeEnvelope();
@@ -1585,7 +1618,7 @@ function render(now = performance.now()) {
     for(let i=0;i<layer.count;i++){let y=positions.getY(i)-layer.fallSpeed;if(y<0)y=layer.maxY;positions.setY(i,y);positions.setX(i,positions.getX(i)+Math.sin(elapsed*(0.24+layerIndex*0.12)+i*0.73)*layer.drift);}
     positions.needsUpdate=true;
   });
-  if (!selected && !isClosing) treePivot.rotation.y += Math.min(0.05, elapsed - (render.lastElapsed || 0)) * treeRotationSpeed;
+  if (!selected && !isClosing && !treeDrag) treePivot.rotation.y += Math.min(0.05, elapsed - (render.lastElapsed || 0)) * treeRotationSpeed;
   render.lastElapsed = elapsed;
   envelopeItems.forEach(item => {
     const target = item.opened ? 1 : 0;
@@ -1600,7 +1633,9 @@ function render(now = performance.now()) {
     item.seal.visible = p < 0.12;
     item.hover += ((item === hoveredEnvelope && !selected ? 1 : 0) - item.hover) * 0.18;
     item.clickPulse *= 0.82;
-    item.group.scale.setScalar(item.baseScale * (1 + item.hover * 0.028 + item.clickPulse * 0.065));
+    item.group.scale.setScalar(item.baseScale * (1 + item.hover * 0.035 + item.clickPulse * 0.065));
+    item.hoverMaterial.emissive.setHex(0x4c3014);
+    item.hoverMaterial.emissiveIntensity = item.hover * 0.22;
   });
   star.rotation.z = Math.sin(elapsed * 0.52) * 0.032;
   star.rotation.y = Math.atan2(camera.position.x, camera.position.z) + Math.sin(elapsed * 0.18) * 0.05;
