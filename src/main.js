@@ -1242,19 +1242,6 @@ const finishTreeDrag = (event) => {
   treeDrag = null;
   renderer.domElement.style.cursor = 'grab';
 };
-renderer.domElement.addEventListener('pointerdown', (event) => {
-  if (selected || event.button !== 0) return;
-  // Envelope clicks retain priority; empty-space drags rotate only the tree.
-  if (hitEnvelope(event).length) return;
-  treeDrag = {
-    pointerId: event.pointerId,
-    startX: event.clientX,
-    startRotation: treePivot.rotation.y,
-    moved: false
-  };
-  renderer.domElement.setPointerCapture?.(event.pointerId);
-  renderer.domElement.style.cursor = 'grabbing';
-});
 renderer.domElement.addEventListener('pointermove', (event) => {
   if (!treeDrag || event.pointerId !== treeDrag.pointerId) return;
   const deltaX = event.clientX - treeDrag.startX;
@@ -1270,6 +1257,7 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
     if (!hitEnvelope(event, selected).length) closeEnvelope();
     return;
   }
+  if (event.button !== 0) return;
   const hits = hitEnvelope(event);
   if (hits.length) {
     let node = hits[0].object;
@@ -1279,7 +1267,17 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
       return false;
     });
     if (item) { item.clickPulse = 1; selectEnvelope(item); }
+    return;
   }
+  // Empty-space drags rotate only the tree; the camera and world backdrop stay put.
+  treeDrag = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startRotation: treePivot.rotation.y,
+    moved: false
+  };
+  renderer.domElement.setPointerCapture?.(event.pointerId);
+  renderer.domElement.style.cursor = 'grabbing';
 });
 renderer.domElement.addEventListener('pointermove', (event) => {
   if (treeDrag) return;
