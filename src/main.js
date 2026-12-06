@@ -10,12 +10,14 @@ import { treeApi, readEntryContext, buildTreeUrl, buildCredentialUrl } from './a
 
 const mount = document.querySelector('#scene');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#172737');
-scene.fog = new THREE.FogExp2('#172737', 0.035);
+// The illustrated winter landscape is rendered by CSS behind the transparent WebGL canvas.
+scene.background = null;
+scene.fog = null;
 
 const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 0.1, 100);
 camera.position.set(9.8, 7.0, 16.2);
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setClearColor(0x000000, 0);
 const renderPixelRatio = Math.min(devicePixelRatio || 1, 1.5);
 renderer.setPixelRatio(renderPixelRatio);
 renderer.setSize(innerWidth, innerHeight);
@@ -107,6 +109,7 @@ const ground = new THREE.Mesh(
 ground.rotation.x = -Math.PI / 2;
 ground.position.y = -0.08;
 ground.receiveShadow = true;
+ground.visible = false;
 scene.add(ground);
 
 // A broad, uneven snowdrift rises around the trunk and buries its cut base.
@@ -119,6 +122,7 @@ rootSnow.scale.set(2.45, 0.48, 2.15);
 rootSnow.position.set(0, 0.02, 0);
 rootSnow.receiveShadow = true;
 rootSnow.castShadow = true;
+rootSnow.visible = false;
 scene.add(rootSnow);
 for (let i = 0; i < 16; i++) {
   const drift = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), rootSnowMat);
@@ -126,6 +130,7 @@ for (let i = 0; i < 16; i++) {
   drift.scale.set(0.72 + (0.5 + 0.5 * Math.sin(i * 12.7)) * 0.8, 0.13 + (0.5 + 0.5 * Math.sin(i * 7.3)) * 0.12, 0.58 + (0.5 + 0.5 * Math.sin(i * 9.1)) * 0.65);
   drift.position.set(Math.cos(angle) * (2.0 + (0.5 + 0.5 * Math.sin(i * 5.9)) * 0.55), -0.045, Math.sin(angle) * (1.8 + (0.5 + 0.5 * Math.sin(i * 8.7)) * 0.45));
   drift.receiveShadow = true;
+  drift.visible = false;
   scene.add(drift);
 }
 
@@ -146,6 +151,7 @@ const contactShadow = new THREE.Mesh(
 );
 contactShadow.rotation.x = -Math.PI / 2;
 contactShadow.position.set(0, 0.505, 0);
+contactShadow.visible = false;
 scene.add(contactShadow);
 function addGroundContactShadow(parent, x, z, width, depth, opacity = 0.48) {
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), new THREE.MeshBasicMaterial({ map: contactTexture, transparent: true, depthWrite: false, opacity }));
