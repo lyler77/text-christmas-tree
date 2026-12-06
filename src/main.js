@@ -11,8 +11,8 @@ const scene = new THREE.Scene();
 scene.background = null;
 scene.fog = null;
 
-const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 0.1, 100);
-camera.position.set(9.8, 7.0, 16.2);
+const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(10.1, 7.25, 18.0);
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setClearColor(0x000000, 0);
 const renderPixelRatio = Math.min(devicePixelRatio || 1, 1.5);
@@ -115,7 +115,7 @@ rootSnow.scale.set(2.45, 0.48, 2.15);
 rootSnow.position.set(0, 0.02, 0);
 rootSnow.receiveShadow = true;
 rootSnow.castShadow = true;
-rootSnow.visible = false;
+rootSnow.visible = true;
 scene.add(rootSnow);
 for (let i = 0; i < 16; i++) {
   const drift = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), rootSnowMat);
@@ -123,7 +123,7 @@ for (let i = 0; i < 16; i++) {
   drift.scale.set(0.72 + (0.5 + 0.5 * Math.sin(i * 12.7)) * 0.8, 0.13 + (0.5 + 0.5 * Math.sin(i * 7.3)) * 0.12, 0.58 + (0.5 + 0.5 * Math.sin(i * 9.1)) * 0.65);
   drift.position.set(Math.cos(angle) * (2.0 + (0.5 + 0.5 * Math.sin(i * 5.9)) * 0.55), -0.045, Math.sin(angle) * (1.8 + (0.5 + 0.5 * Math.sin(i * 8.7)) * 0.45));
   drift.receiveShadow = true;
-  drift.visible = false;
+  drift.visible = true;
   scene.add(drift);
 }
 
@@ -131,20 +131,21 @@ for (let i = 0; i < 16; i++) {
 const contactCanvas = document.createElement('canvas');
 contactCanvas.width = contactCanvas.height = 256;
 const contactCtx = contactCanvas.getContext('2d');
-const contactGradient = contactCtx.createRadialGradient(128, 128, 8, 128, 128, 126);
-contactGradient.addColorStop(0, 'rgba(16,35,39,0.46)');
-contactGradient.addColorStop(0.34, 'rgba(24,47,51,0.22)');
-contactGradient.addColorStop(1, 'rgba(24,47,51,0)');
+const contactGradient = contactCtx.createRadialGradient(128, 128, 5, 128, 128, 126);
+contactGradient.addColorStop(0, 'rgba(13,18,48,0.72)');
+contactGradient.addColorStop(0.28, 'rgba(24,30,66,0.48)');
+contactGradient.addColorStop(0.62, 'rgba(36,45,88,0.20)');
+contactGradient.addColorStop(1, 'rgba(36,45,88,0)');
 contactCtx.fillStyle = contactGradient;
 contactCtx.fillRect(0, 0, 256, 256);
 const contactTexture = new THREE.CanvasTexture(contactCanvas);
 const contactShadow = new THREE.Mesh(
-  new THREE.PlaneGeometry(4.6, 4.1),
+  new THREE.PlaneGeometry(6.4, 5.4),
   new THREE.MeshBasicMaterial({ map: contactTexture, transparent: true, depthWrite: false, opacity: 0.72 })
 );
 contactShadow.rotation.x = -Math.PI / 2;
-contactShadow.position.set(0, 0.505, 0);
-contactShadow.visible = false;
+contactShadow.position.set(0, 0.016, 0);
+contactShadow.visible = true;
 scene.add(contactShadow);
 function addGroundContactShadow(parent, x, z, width, depth, opacity = 0.48) {
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), new THREE.MeshBasicMaterial({ map: contactTexture, transparent: true, depthWrite: false, opacity }));
@@ -163,6 +164,7 @@ treePivot.position.y = 3.1;
 const treeGroup = new THREE.Group();
 treeGroup.position.y = -3.1;
 treePivot.add(treeGroup);
+treePivot.scale.setScalar(0.76);
 scene.add(treePivot);
 treeGroup.add(trunk);
 
@@ -547,6 +549,50 @@ function createSnowLayer(count, spread, size, opacity, fallSpeed, drift) {
   points.renderOrder = 2; scene.add(points); return { points, count, fallSpeed, drift, maxY: 18 };
 }
 const snowLayers = [createSnowLayer(820, 44, 0.026, 0.34, 0.0065, 0.0008), createSnowLayer(460, 20, 0.062, 0.68, 0.014, 0.0018)];
+
+// A handful of deliberately soft, close-to-lens flakes create foreground depth.
+// Sprite count stays low; the texture is generated once and reused.
+const nearSnowCanvas = document.createElement('canvas');
+nearSnowCanvas.width = nearSnowCanvas.height = 128;
+const nearSnowCtx = nearSnowCanvas.getContext('2d');
+nearSnowCtx.fillStyle = 'rgba(255,255,255,0.92)';
+nearSnowCtx.shadowColor = 'rgba(220,239,255,0.9)';
+nearSnowCtx.shadowBlur = 24;
+nearSnowCtx.beginPath();
+nearSnowCtx.arc(64, 64, 17, 0, Math.PI * 2);
+nearSnowCtx.fill();
+const nearSnowTexture = new THREE.CanvasTexture(nearSnowCanvas);
+const nearSnowSprites = [];
+for (let i = 0; i < 9; i++) {
+  const material = new THREE.SpriteMaterial({ map: nearSnowTexture, transparent: true, opacity: 0.42 + (i % 3) * 0.08, depthTest: false, depthWrite: false });
+  const flake = new THREE.Sprite(material);
+  flake.position.set(-7.5 + (i * 1.91) % 15, 0.7 + (i * 1.37) % 7.2, 8.2 + (i % 3) * 0.55);
+  const size = 0.42 + (i % 4) * 0.16;
+  flake.scale.set(size, size, 1);
+  flake.renderOrder = 30;
+  scene.add(flake);
+  nearSnowSprites.push({ flake, speed: 0.12 + (i % 4) * 0.035, drift: 0.08 + (i % 3) * 0.025, phase: i * 1.7 });
+}
+
+// A very soft amber pool suggests the tree lights reflecting on the snow.
+const warmReflectionCanvas = document.createElement('canvas');
+warmReflectionCanvas.width = warmReflectionCanvas.height = 256;
+const warmReflectionCtx = warmReflectionCanvas.getContext('2d');
+const warmReflectionGradient = warmReflectionCtx.createRadialGradient(128, 128, 4, 128, 128, 126);
+warmReflectionGradient.addColorStop(0, 'rgba(255,190,105,0.28)');
+warmReflectionGradient.addColorStop(0.34, 'rgba(255,177,91,0.13)');
+warmReflectionGradient.addColorStop(1, 'rgba(255,177,91,0)');
+warmReflectionCtx.fillStyle = warmReflectionGradient;
+warmReflectionCtx.fillRect(0, 0, 256, 256);
+const warmReflectionTexture = new THREE.CanvasTexture(warmReflectionCanvas);
+const warmReflection = new THREE.Mesh(
+  new THREE.PlaneGeometry(5.2, 4.1),
+  new THREE.MeshBasicMaterial({ map: warmReflectionTexture, transparent: true, depthWrite: false, opacity: 0.7 })
+);
+warmReflection.rotation.x = -Math.PI / 2;
+warmReflection.position.set(0, 0.022, 0.35);
+warmReflection.renderOrder = 2;
+scene.add(warmReflection);
 
 // Distant warm windows hint at a settlement beyond the snowy clearing.
 const hutGroup = new THREE.Group();
@@ -1746,6 +1792,11 @@ function render(now = performance.now()) {
   lastFrameTime = now;
   const elapsed = clock.getElapsedTime();
   skyUniforms.uTime.value = elapsed;
+  nearSnowSprites.forEach(({flake, speed, drift, phase}) => {
+    flake.position.y -= speed * Math.min(0.05, elapsed - (render.lastElapsed || 0));
+    flake.position.x += Math.sin(elapsed * 0.42 + phase) * drift * 0.012;
+    if (flake.position.y < -0.4) { flake.position.y = 8.1; flake.position.x = -7.5 + ((phase * 3.1) % 15); }
+  });
   snowLayers.forEach((layer,layerIndex)=>{
     const positions=layer.points.geometry.attributes.position;
     for(let i=0;i<layer.count;i++){let y=positions.getY(i)-layer.fallSpeed;if(y<0)y=layer.maxY;positions.setY(i,y);positions.setX(i,positions.getX(i)+Math.sin(elapsed*(0.24+layerIndex*0.12)+i*0.73)*layer.drift);}
