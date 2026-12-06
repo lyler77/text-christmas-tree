@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inspectSceneGeometries } from './scene-validation.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -1728,6 +1729,13 @@ if (entryContext.publicId) {
   writeButton.hidden = true;
 }
 
+
+// Validate all static scene meshes once before the first frame. Diagnostics never
+// interrupt rendering; they expose malformed custom geometry in the browser console.
+const sceneGeometryIssues = inspectSceneGeometries(scene);
+if (sceneGeometryIssues.length) {
+  console.error('[Wishing Tree] scene geometry validation failed:', sceneGeometryIssues);
+}
 
 const clock = new THREE.Clock();
 let animationFrameId = 0;
