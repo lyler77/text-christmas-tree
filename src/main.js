@@ -671,6 +671,12 @@ groveCanopy.castShadow = groveCanopy.receiveShadow = false;
 groveTrunks.castShadow = groveTrunks.receiveShadow = false;
 groveSnow.castShadow = groveSnow.receiveShadow = false;
 distantScenery.add(groveTrunks, groveCanopy, groveSnow);
+const farRidgeMat = new THREE.MeshStandardMaterial({ color: 0x1d3243, roughness: 1, flatShading: true });
+for (let i = 0; i < 13; i++) {
+  const x = -24 + i * 4.0, h = 3.0 + seeded(i + 1880) * 3.2;
+  const peak = new THREE.Mesh(new THREE.ConeGeometry(3.2 + seeded(i + 1890), h, 6), farRidgeMat);
+  peak.position.set(x, h * 0.38 - 0.35, -27 - (i % 3) * 1.4); peak.rotation.y = i * 0.51; distantScenery.add(peak);
+}
 scene.add(distantScenery);
 distantScenery.position.z = -5.5;
 
