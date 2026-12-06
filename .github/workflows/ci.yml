@@ -20,6 +20,7 @@ jobs:
         with:
           node-version: 20
       - run: npm install --no-audit --no-fund
+      - run: npm run test:scene
       - run: npm run build
 
   api-tests:
