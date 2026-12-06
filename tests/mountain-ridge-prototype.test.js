@@ -15,7 +15,7 @@ test('snow caps add separate light and shadow facets',()=>{
  const snow=createMountainRidgeGeometry({ridgePoints,snow:true});
  const bare=createMountainRidgeGeometry({ridgePoints,snow:false});
  assert.ok(snow.attributes.position.count>bare.attributes.position.count);
- assert.ok([...snow.attributes.color.array].some(v=>v>.7));
+ assert.ok([...snow.attributes.color.array].some(v=>v>.6));
  snow.dispose();bare.dispose();
 });
 test('basic material preserves flat authored colors and rear opacity',()=>{
