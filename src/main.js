@@ -1,9 +1,6 @@
 import * as THREE from 'three';
 import { inspectSceneGeometries } from './scene-validation.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import './style.css';
 import { treeApi, readEntryContext, buildTreeUrl, buildCredentialUrl } from './api.js';
@@ -27,12 +24,8 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.25;
 mount.appendChild(renderer.domElement);
-const composer = new EffectComposer(renderer);
-composer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.15));
-composer.setSize(innerWidth, innerHeight);
-composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.42, 0.34, 0.91);
-composer.addPass(bloomPass);
+// Render directly to preserve the transparent alpha channel for the CSS illustration behind the tree.
+// Tree bulbs, star halos and emissive materials retain their own lightweight glow effects.
 
 let controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 3.75, 0);
@@ -1810,7 +1803,7 @@ function render(now = performance.now()) {
   }
   // Do not let OrbitControls apply leftover pinch/drag deltas while the scripted camera move is running.
   if (!cameraTween) controls.update();
-  composer.render();
+  renderer.render(scene, camera);
 }
 render();
 document.addEventListener('visibilitychange', () => {
