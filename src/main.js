@@ -566,12 +566,75 @@ for (const x of [-8.05, -7.05]) {
 scene.add(hutGroup);
 
 
-const skyUniforms = { uTop:{value:new THREE.Color('#102234')}, uHorizon:{value:new THREE.Color('#314b5b')}, uBottom:{value:new THREE.Color('#182b38')}, uStarTint:{value:new THREE.Color('#c9e1ef')} };
+const skyUniforms = {
+  uTop: { value: new THREE.Color('#102234') },
+  uHorizon: { value: new THREE.Color('#314b5b') },
+  uBottom: { value: new THREE.Color('#182b38') },
+  uStarTint: { value: new THREE.Color('#c9e1ef') },
+  uTime: { value: 0 }
+};
 const skyDome = new THREE.Mesh(new THREE.SphereGeometry(88, 48, 32), new THREE.ShaderMaterial({
- uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false, depthTest: false,
- vertexShader: 'varying vec3 vDirection; void main(){vDirection=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
- fragmentShader: 'varying vec3 vDirection;uniform vec3 uTop;uniform vec3 uHorizon;uniform vec3 uBottom;uniform vec3 uStarTint;float hash21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}void main(){float h=clamp(vDirection.y*0.5+0.5,0.0,1.0);vec3 sky=mix(uBottom,uHorizon,smoothstep(0.0,0.48,h));sky=mix(sky,uTop,smoothstep(0.42,1.0,h));vec2 uv=vec2(atan(vDirection.z,vDirection.x)*0.1591549+0.5,asin(clamp(vDirection.y,-1.0,1.0))*0.3183099+0.5);float a=step(0.9974,hash21(floor(uv*vec2(430.0,220.0))))*smoothstep(0.02,0.42,vDirection.y);float b=step(0.9986,hash21(floor(uv*vec2(210.0,108.0))))*smoothstep(0.08,0.55,vDirection.y);gl_FragColor=vec4(sky+uStarTint*max(a,b*1.35)*0.72,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
-})); skyDome.renderOrder=-100; skyDome.frustumCulled=false; scene.add(skyDome);
+  uniforms: skyUniforms,
+  side: THREE.BackSide,
+  depthWrite: false,
+  depthTest: false,
+  vertexShader: `
+    varying vec3 vDirection;
+    void main() {
+      vDirection = normalize(position);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    varying vec3 vDirection;
+    uniform vec3 uTop;
+    uniform vec3 uHorizon;
+    uniform vec3 uBottom;
+    uniform vec3 uStarTint;
+    uniform float uTime;
+
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+
+    void main() {
+      float h = clamp(vDirection.y * 0.5 + 0.5, 0.0, 1.0);
+      vec3 sky = mix(uBottom, uHorizon, smoothstep(0.0, 0.48, h));
+      sky = mix(sky, uTop, smoothstep(0.42, 1.0, h));
+
+      vec2 uv = vec2(
+        atan(vDirection.z, vDirection.x) * 0.1591549 + 0.5,
+        asin(clamp(vDirection.y, -1.0, 1.0)) * 0.3183099 + 0.5
+      );
+
+      float starHash = hash21(floor(uv * vec2(430.0, 220.0)));
+      float starHashCoarse = hash21(floor(uv * vec2(210.0, 108.0)));
+      float stars = step(0.9974, starHash) * smoothstep(0.02, 0.42, vDirection.y);
+      stars += step(0.9986, starHashCoarse) * smoothstep(0.08, 0.55, vDirection.y) * 1.35;
+      float starBreath = 0.78 + 0.22 * sin(uTime * 1.15 + starHash * 6.28318);
+      sky += uStarTint * stars * starBreath * 0.72;
+
+      // Two broad, low-opacity aurora ribbons share one slow wave to keep shader cost small.
+      float auroraWave = sin(uv.x * 5.0 + uTime * 0.055);
+      float auroraCenterA = 0.735 + auroraWave * 0.018;
+      float auroraCenterB = 0.645 + auroraWave * 0.028;
+      float auroraA = 1.0 - smoothstep(0.012, 0.052, abs(uv.y - auroraCenterA));
+      float auroraB = 1.0 - smoothstep(0.018, 0.070, abs(uv.y - auroraCenterB));
+      float auroraFade = smoothstep(0.53, 0.66, uv.y) * (1.0 - smoothstep(0.90, 0.98, uv.y));
+      sky += vec3(0.15, 0.48, 0.40) * auroraA * auroraFade * 0.14;
+      sky += vec3(0.34, 0.16, 0.32) * auroraB * auroraFade * 0.085;
+
+      gl_FragColor = vec4(sky, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }
+  `
+}));
+skyDome.renderOrder = -100;
+skyDome.frustumCulled = false;
+scene.add(skyDome);
 
 const distantScenery = new THREE.Group();
 // Vertex colour gives each distant peak a dark blue foothill, a muted slate shoulder,
@@ -1677,6 +1740,7 @@ function render(now = performance.now()) {
   if (now - lastFrameTime < targetFrameInterval) return;
   lastFrameTime = now;
   const elapsed = clock.getElapsedTime();
+  skyUniforms.uTime.value = elapsed;
   snowLayers.forEach((layer,layerIndex)=>{
     const positions=layer.points.geometry.attributes.position;
     for(let i=0;i<layer.count;i++){let y=positions.getY(i)-layer.fallSpeed;if(y<0)y=layer.maxY;positions.setY(i,y);positions.setX(i,positions.getX(i)+Math.sin(elapsed*(0.24+layerIndex*0.12)+i*0.73)*layer.drift);}
