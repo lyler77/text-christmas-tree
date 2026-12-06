@@ -1441,26 +1441,23 @@ function animateScene(position, target, treeRotation, duration) {
 const environmentButtons = [...document.querySelectorAll('.scene-button')];
 function setEnvironment(name) {
   environmentButtons.forEach(button => button.classList.toggle('active', button.dataset.scene === name));
-  if (name === 'forest') {
-    scene.background.set('#172737'); scene.fog.color.set('#172737'); scene.fog.density = 0.026;
-    skyUniforms.uTop.value.set('#102234'); skyUniforms.uHorizon.value.set('#344e60'); skyUniforms.uBottom.value.set('#182b38'); skyUniforms.uStarTint.value.set('#c9e1ef');
-    ground.material.color.set('#d9e1e4'); warm.intensity = 52; hutGroup.visible = false;
-    distantScenery.visible = true; foregroundScenery.visible = true; squareScenery.visible = false;
-    cabinDetails.visible = false; marketScenery.visible = false; forestDetails.visible = true;
-  } else if (name === 'cabin') {
-    scene.background.set('#342a2b'); scene.fog.color.set('#342a2b'); scene.fog.density = 0.024;
-    skyUniforms.uTop.value.set('#211d27'); skyUniforms.uHorizon.value.set('#6a5145'); skyUniforms.uBottom.value.set('#342a2b'); skyUniforms.uStarTint.value.set('#f3c88e');
-    ground.material.color.set('#b9b1a3'); warm.intensity = 112; hutGroup.visible = true;
-    distantScenery.visible = true; foregroundScenery.visible = true; squareScenery.visible = false;
-    cabinDetails.visible = true; marketScenery.visible = false; forestDetails.visible = false;
-  } else {
-    scene.background.set('#27313a'); scene.fog.color.set('#27313a'); scene.fog.density = 0.021;
-    skyUniforms.uTop.value.set('#172632'); skyUniforms.uHorizon.value.set('#46525a'); skyUniforms.uBottom.value.set('#27313a'); skyUniforms.uStarTint.value.set('#f0d7ae');
-    ground.material.color.set('#c7d0d1'); warm.intensity = 78; hutGroup.visible = false;
-    distantScenery.visible = false; foregroundScenery.visible = false; squareScenery.visible = true;
-    cabinDetails.visible = false; marketScenery.visible = true; forestDetails.visible = false;
-  }
+  // The illustrated landscape is the shared 2D backdrop for this first integration pass.
+  // Keep all legacy procedural environment meshes hidden; the WebGL layer is reserved for the tree and snowfall.
+  hutGroup.visible = false;
+  skyDome.visible = false;
+  distantScenery.visible = false;
+  foregroundScenery.visible = false;
+  path.visible = false;
+  forestDetails.visible = false;
+  cabinDetails.visible = false;
+  marketScenery.visible = false;
+  squareScenery.visible = false;
+  ground.visible = false;
+  rootSnow.visible = false;
+  contactShadow.visible = false;
+  warm.intensity = name === 'cabin' ? 72 : name === 'square' ? 58 : 52;
 }
+
 environmentButtons.forEach(button => button.addEventListener('click', () => setEnvironment(button.dataset.scene)));
 
 // Application state and real API integration.
