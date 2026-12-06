@@ -1,95 +1,106 @@
 import * as THREE from 'three';
-import { createMountainRidgeGeometry, createMountainRidgeMaterial } from './mountain-ridge-prototype.js';
+import {
+  createMountainRidgeGeometry,
+  createMountainRidgeMaterial,
+  createMountainBaseFog
+} from './mountain-ridge-prototype.js';
 
 const host = document.querySelector('#preview');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0a1727);
-scene.fog = new THREE.Fog(0x0a1727, 34, 78);
+scene.background = new THREE.Color(0x091525);
+scene.fog = new THREE.Fog(0x091525, 42, 95);
 
-const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 120);
-camera.position.set(0, 11, 43);
-camera.lookAt(0, 2, -8);
+const camera = new THREE.PerspectiveCamera(39, innerWidth / innerHeight, 0.1, 150);
+camera.position.set(0, 10, 48);
+camera.lookAt(0, 2.5, -12);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'default' });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.08;
 host.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xb8d4e8, 0x101c2a, 1.15));
-const key = new THREE.DirectionalLight(0xc9d9e8, 1.4);
-key.position.set(-8, 15, 18);
+scene.add(new THREE.HemisphereLight(0x9db8ce, 0x101b29, 0.72));
+const key = new THREE.DirectionalLight(0xc6d9e8, 1.05);
+key.position.set(12, 18, 16);
 scene.add(key);
 
-const farGeometry = createMountainRidgeGeometry({
-  xMin: -31, xMax: 31, segments: 72, rows: 4,
-  z: -25, depth: 4.2, baseY: -0.8,
-  peaks: [
-    { at: 0.04, width: 0.11, height: 4.0 },
-    { at: 0.20, width: 0.10, height: 5.0 },
-    { at: 0.37, width: 0.12, height: 3.7 },
-    { at: 0.56, width: 0.11, height: 4.8 },
-    { at: 0.75, width: 0.11, height: 4.0 },
-    { at: 0.95, width: 0.12, height: 4.6 }
-  ]
-});
-const farMaterial = createMountainRidgeMaterial();
-farMaterial.color.setHex(0x8295a6);
-const far = new THREE.Mesh(farGeometry, farMaterial);
-far.position.y = -0.15;
-scene.add(far);
+const farPoints = [
+  [0.00,1.2],[0.07,3.0],[0.12,2.0],[0.19,4.1],[0.25,2.1],[0.31,2.8],
+  [0.38,1.5],[0.45,4.4],[0.51,2.4],[0.58,3.4],[0.64,1.8],[0.72,4.0],
+  [0.78,2.2],[0.85,3.2],[0.91,1.6],[0.96,3.7],[1.00,1.4]
+].map(([x,height])=>({x,height}));
+const midPoints = [
+  [0.00,1.0],[0.06,3.5],[0.11,2.2],[0.18,6.0],[0.23,3.0],[0.29,4.2],
+  [0.35,2.0],[0.43,7.2],[0.49,3.1],[0.56,5.2],[0.62,2.6],[0.70,6.4],
+  [0.76,3.1],[0.83,5.1],[0.89,2.4],[0.95,6.1],[1.00,1.5]
+].map(([x,height])=>({x,height}));
+const frontPoints = [
+  [0.00,1.2],[0.05,4.0],[0.10,2.5],[0.17,7.8],[0.22,3.8],[0.28,5.0],
+  [0.34,2.7],[0.42,9.0],[0.48,4.0],[0.55,6.4],[0.61,3.0],[0.69,8.0],
+  [0.75,3.6],[0.82,6.3],[0.88,2.9],[0.95,7.4],[1.00,1.0]
+].map(([x,height])=>({x,height}));
 
-const nearGeometry = createMountainRidgeGeometry({
-  xMin: -28, xMax: 28, segments: 80, rows: 4,
-  z: -15, depth: 5.5, baseY: -0.25,
-  peaks: [
-    { at: 0.07, width: 0.075, height: 4.6 },
-    { at: 0.22, width: 0.095, height: 6.0 },
-    { at: 0.40, width: 0.085, height: 4.1 },
-    { at: 0.58, width: 0.105, height: 5.4 },
-    { at: 0.77, width: 0.085, height: 4.5 },
-    { at: 0.94, width: 0.075, height: 5.0 }
-  ]
+function addLayer({ name, points, width, z, baseY, opacity, color, fogColor, fogOpacity }) {
+  const geometry = createMountainRidgeGeometry({
+    xMin: -width / 2, xMax: width / 2, z, baseY, ridgePoints: points, snow: true, lightSide: 'right'
+  });
+  const material = createMountainRidgeMaterial({ opacity });
+  material.color.setHex(color);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = name;
+  mesh.renderOrder = name === 'far-ridge' ? 1 : name === 'mid-ridge' ? 2 : 3;
+  scene.add(mesh);
+
+  const fog = createMountainBaseFog({ width: width + 4, height: 5.8, z: z + 0.18, y: baseY - 1.0, color: fogColor });
+  fog.material.opacity = fogOpacity;
+  const fogMesh = new THREE.Mesh(fog.geometry, fog.material);
+  fogMesh.renderOrder = mesh.renderOrder + 0.1;
+  scene.add(fogMesh);
+  return { geometry, material, fogGeometry: fog.geometry, fogMaterial: fog.material };
+}
+
+const farLayer = addLayer({
+  name: 'far-ridge', points: farPoints, width: 66, z: -31, baseY: -0.9,
+  opacity: 0.62, color: 0xa4b5c4, fogColor: 0x7f9fb7, fogOpacity: 0.62
 });
-const nearMaterial = createMountainRidgeMaterial();
-nearMaterial.color.setHex(0xffffff);
-const near = new THREE.Mesh(nearGeometry, nearMaterial);
-near.position.y = -0.35;
-scene.add(near);
+const midLayer = addLayer({
+  name: 'mid-ridge', points: midPoints, width: 63, z: -23, baseY: -0.55,
+  opacity: 0.84, color: 0x536d83, fogColor: 0x66859d, fogOpacity: 0.42
+});
+const frontLayer = addLayer({
+  name: 'front-ridge', points: frontPoints, width: 60, z: -15, baseY: -0.2,
+  opacity: 1, color: 0x263e53, fogColor: 0x52718a, fogOpacity: 0.22
+});
 
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(180, 100),
-  new THREE.MeshStandardMaterial({ color: 0x111f2d, roughness: 1 })
+  new THREE.MeshStandardMaterial({ color: 0x101e2c, roughness: 1 })
 );
 ground.rotation.x = -Math.PI / 2;
-ground.position.set(0, -1.1, -8);
+ground.position.set(0, -1.15, -8);
 scene.add(ground);
 
-let dragging = false;
-let lastX = 0;
-let lastY = 0;
-let rotationY = 0;
-let rotationX = 0;
-let distance = 43;
-renderer.domElement.addEventListener('pointerdown', (event) => {
+let dragging = false, lastX = 0, lastY = 0, rotationY = 0, rotationX = 0, distance = 48;
+renderer.domElement.addEventListener('pointerdown', event => {
   dragging = true; lastX = event.clientX; lastY = event.clientY;
   renderer.domElement.setPointerCapture(event.pointerId);
 });
-renderer.domElement.addEventListener('pointermove', (event) => {
+renderer.domElement.addEventListener('pointermove', event => {
   if (!dragging) return;
-  rotationY += (event.clientX - lastX) * 0.004;
-  rotationX = THREE.MathUtils.clamp(rotationX + (event.clientY - lastY) * 0.002, -0.25, 0.35);
+  rotationY += (event.clientX - lastX) * 0.0035;
+  rotationX = THREE.MathUtils.clamp(rotationX + (event.clientY - lastY) * 0.0018, -0.2, 0.28);
   lastX = event.clientX; lastY = event.clientY;
 });
 renderer.domElement.addEventListener('pointerup', () => { dragging = false; });
 renderer.domElement.addEventListener('pointercancel', () => { dragging = false; });
-renderer.domElement.addEventListener('wheel', (event) => {
-  distance = THREE.MathUtils.clamp(distance + event.deltaY * 0.025, 27, 66);
+renderer.domElement.addEventListener('wheel', event => {
+  distance = THREE.MathUtils.clamp(distance + event.deltaY * 0.025, 32, 72);
 }, { passive: true });
 renderer.domElement.addEventListener('dblclick', () => {
-  rotationY = 0; rotationX = 0; distance = 43;
+  rotationY = 0; rotationX = 0; distance = 48;
 });
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -97,20 +108,19 @@ window.addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-const clock = new THREE.Clock();
 function render() {
-  const t = clock.getElapsedTime();
-  camera.position.set(Math.sin(rotationY) * distance, 11 + rotationX * 18, Math.cos(rotationY) * distance);
-  camera.lookAt(0, 2, -8);
-  far.position.x = Math.sin(t * 0.025) * 0.12;
+  camera.position.set(Math.sin(rotationY) * distance, 10 + rotationX * 18, Math.cos(rotationY) * distance);
+  camera.lookAt(0, 2.4, -14);
   renderer.render(scene, camera);
   requestAnimationFrame(render);
 }
 render();
 
 window.addEventListener('pagehide', () => {
-  farGeometry.dispose(); nearGeometry.dispose();
-  farMaterial.dispose(); nearMaterial.dispose();
+  for (const layer of [farLayer, midLayer, frontLayer]) {
+    layer.geometry.dispose(); layer.material.dispose();
+    layer.fogGeometry.dispose(); layer.fogMaterial.dispose();
+  }
   ground.geometry.dispose(); ground.material.dispose();
   renderer.dispose();
 });
