@@ -1,11 +1,24 @@
 const reportBootFailure = (error) => {
   if (document.querySelector('#boot-error')) return;
+  const detail = error instanceof Error ? error.message : String(error ?? 'Unknown runtime error');
   console.error('[Wishing Tree] application runtime failure:', error);
 
   const notice = document.createElement('div');
   notice.id = 'boot-error';
   notice.setAttribute('role', 'alert');
-  notice.textContent = '场景暂时无法正常运行。请刷新页面重试；如果问题持续，请反馈此提示。';
+  const title = document.createElement('strong');
+  title.textContent = '场景暂时无法正常运行';
+  const description = document.createElement('div');
+  description.textContent = '请刷新页面重试；如果问题持续，请反馈下面的错误信息。';
+  const errorDetail = document.createElement('code');
+  errorDetail.textContent = detail.slice(0, 240);
+  Object.assign(errorDetail.style, {
+    display: 'block', marginTop: '8px', padding: '7px 9px',
+    borderRadius: '6px', background: 'rgba(0,0,0,.24)',
+    color: '#ffd7a1', textAlign: 'left', overflowWrap: 'anywhere',
+    font: '11px/1.5 ui-monospace, monospace'
+  });
+  notice.append(title, description, errorDetail);
   Object.assign(notice.style, {
     position: 'fixed',
     zIndex: '9999',
@@ -24,7 +37,6 @@ const reportBootFailure = (error) => {
   });
   document.body.append(notice);
 
-  // Keep the basic create panel reachable if main.js failed before binding UI events.
   const createButton = document.querySelector('#create-tree-button');
   const createPanel = document.querySelector('#create-panel');
   if (createButton && createPanel) {
