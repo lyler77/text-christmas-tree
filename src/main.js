@@ -627,8 +627,8 @@ const skyDome = new THREE.Mesh(new THREE.SphereGeometry(88, 48, 32), new THREE.S
       sky += vec3(0.34, 0.16, 0.32) * auroraB * auroraFade * 0.085;
 
       gl_FragColor = vec4(sky, 1.0);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
     }
   `
 }));
