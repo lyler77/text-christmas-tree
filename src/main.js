@@ -608,29 +608,69 @@ for (let i = 0; i < 9; i++) {
   const cap = new THREE.Mesh(new THREE.ConeGeometry(1.35 + seeded(i + 830) * 0.6, height * 0.34, 7, 2), snowCapMat);
   cap.position.set(x, height * 0.80, depth + 0.05); cap.rotation.y = peak.rotation.y; distantScenery.add(cap);
 }
-const groveMats = [
-  new THREE.MeshStandardMaterial({ color: 0x142f2c, roughness: 1 }),
-  new THREE.MeshStandardMaterial({ color: 0x1d3c39, roughness: 1 }),
-  new THREE.MeshStandardMaterial({ color: 0x294947, roughness: 1 })
+// Eight layered fir silhouettes frame the main tree without crowding its outline.
+// Instancing keeps trunks, foliage and snow accents to three draw calls.
+const groveCanopyGeometry = new THREE.ConeGeometry(1, 1, 7);
+const groveCanopyMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true });
+const groveTrunkGeometry = new THREE.CylinderGeometry(0.10, 0.16, 1, 6);
+const groveTrunkMaterial = branchMat;
+const groveSnowGeometry = new THREE.SphereGeometry(1, 8, 5);
+const groveSnowMaterial = new THREE.MeshStandardMaterial({ color: 0xdce8ed, roughness: 1 });
+const groveLayout = [
+  { x: -16.4, z: -13.8, h: 5.0, tone: 0x102b2a },
+  { x: -13.0, z: -16.2, h: 4.2, tone: 0x173432 },
+  { x: -9.4, z: -13.0, h: 5.6, tone: 0x1a3a36 },
+  { x: -6.4, z: -17.2, h: 3.8, tone: 0x102d2c },
+  { x: 7.0, z: -16.8, h: 4.3, tone: 0x173632 },
+  { x: 10.0, z: -13.4, h: 5.4, tone: 0x1a3b37 },
+  { x: 13.6, z: -16.0, h: 4.5, tone: 0x132f2d },
+  { x: 17.0, z: -13.6, h: 5.2, tone: 0x193834 }
 ];
-for (let i = 0; i < 22; i++) {
-  const x = -14 + (i % 11) * 2.8 + (Math.floor(i / 11) * 0.7);
-  const z = -12.5 - (i % 3) * 1.2;
-  const h = 2.8 + seeded(i + 930) * 3.8, fir = new THREE.Group();
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.16, h * 0.42, 6), branchMat);
-  stem.position.y = h * 0.21; fir.add(stem);
+const groveCanopy = new THREE.InstancedMesh(groveCanopyGeometry, groveCanopyMaterial, groveLayout.length * 3);
+const groveTrunks = new THREE.InstancedMesh(groveTrunkGeometry, groveTrunkMaterial, groveLayout.length);
+const groveSnow = new THREE.InstancedMesh(groveSnowGeometry, groveSnowMaterial, groveLayout.length * 3);
+const groveDummy = new THREE.Object3D();
+const groveColor = new THREE.Color();
+let canopyIndex = 0;
+let snowIndex = 0;
+groveLayout.forEach((tree, treeIndex) => {
+  const scale = 0.86 + seeded(treeIndex + 950) * 0.28;
+  const height = tree.h * scale;
+  groveDummy.position.set(tree.x, height * 0.21, tree.z);
+  groveDummy.rotation.set(0, treeIndex * 0.41, 0);
+  groveDummy.scale.set(1, height * 0.42, 1);
+  groveDummy.updateMatrix();
+  groveTrunks.setMatrixAt(treeIndex, groveDummy.matrix);
+
   for (let tier = 0; tier < 3; tier++) {
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(h * (0.34 - tier * 0.075), h * 0.52, 7), groveMats[i % groveMats.length]);
-    cone.position.y = h * (0.30 + tier * 0.22); cone.rotation.y = i * 0.37 + tier * 0.4; fir.add(cone);
+    const tierRadius = height * (0.34 - tier * 0.075);
+    const tierHeight = height * 0.52;
+    const tierY = height * (0.30 + tier * 0.22);
+    groveDummy.position.set(tree.x, tierY, tree.z);
+    groveDummy.rotation.set(0, treeIndex * 0.37 + tier * 0.4, 0);
+    groveDummy.scale.set(tierRadius, tierHeight, tierRadius);
+    groveDummy.updateMatrix();
+    groveCanopy.setMatrixAt(canopyIndex, groveDummy.matrix);
+    groveColor.set(tree.tone).multiplyScalar(1 - tier * 0.055);
+    groveCanopy.setColorAt(canopyIndex, groveColor);
+    canopyIndex++;
+
+    // A restrained flattened snow pillow sits on the camera-facing upper edge of each tier.
+    groveDummy.position.set(tree.x, tierY + tierHeight * 0.34, tree.z + tierRadius * 0.16);
+    groveDummy.rotation.set(-0.08, treeIndex * 0.37 + tier * 0.4, 0);
+    groveDummy.scale.set(tierRadius * 0.62, 0.085 + tier * 0.008, tierRadius * 0.58);
+    groveDummy.updateMatrix();
+    groveSnow.setMatrixAt(snowIndex++, groveDummy.matrix);
   }
-  fir.position.set(x, 0, z); fir.scale.setScalar(0.78 + seeded(i + 950) * 0.42); distantScenery.add(fir);
-}
-const farRidgeMat = new THREE.MeshStandardMaterial({ color: 0x1d3243, roughness: 1, flatShading: true });
-for (let i = 0; i < 13; i++) {
-  const x = -24 + i * 4.0, h = 3.0 + seeded(i + 1880) * 3.2;
-  const peak = new THREE.Mesh(new THREE.ConeGeometry(3.2 + seeded(i + 1890), h, 6), farRidgeMat);
-  peak.position.set(x, h * 0.38 - 0.35, -27 - (i % 3) * 1.4); peak.rotation.y = i * 0.51; distantScenery.add(peak);
-}
+});
+groveCanopy.instanceMatrix.needsUpdate = true;
+groveTrunks.instanceMatrix.needsUpdate = true;
+groveSnow.instanceMatrix.needsUpdate = true;
+if (groveCanopy.instanceColor) groveCanopy.instanceColor.needsUpdate = true;
+groveCanopy.castShadow = groveCanopy.receiveShadow = false;
+groveTrunks.castShadow = groveTrunks.receiveShadow = false;
+groveSnow.castShadow = groveSnow.receiveShadow = false;
+distantScenery.add(groveTrunks, groveCanopy, groveSnow);
 scene.add(distantScenery);
 distantScenery.position.z = -5.5;
 
