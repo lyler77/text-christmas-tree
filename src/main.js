@@ -144,7 +144,7 @@ const contactShadow = new THREE.Mesh(
   new THREE.MeshBasicMaterial({ map: contactTexture, transparent: true, depthWrite: false, opacity: 0.72 })
 );
 contactShadow.rotation.x = -Math.PI / 2;
-contactShadow.position.set(0, 0.016, 0);
+contactShadow.position.set(0, 0.016, 2.35);
 contactShadow.visible = true;
 scene.add(contactShadow);
 function addGroundContactShadow(parent, x, z, width, depth, opacity = 0.48) {
@@ -590,7 +590,7 @@ const warmReflection = new THREE.Mesh(
   new THREE.MeshBasicMaterial({ map: warmReflectionTexture, transparent: true, depthWrite: false, opacity: 0.7 })
 );
 warmReflection.rotation.x = -Math.PI / 2;
-warmReflection.position.set(0, 0.022, 0.35);
+warmReflection.position.set(0, 0.022, 2.75);
 warmReflection.renderOrder = 2;
 scene.add(warmReflection);
 
