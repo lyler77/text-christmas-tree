@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#101b27" />
+  <title>山脊原型预览 · 文字圣诞树</title>
+  <style>
+    *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#081421;color:#e9eef0;font-family:system-ui,-apple-system,sans-serif}
+    #preview{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+    .panel{position:fixed;left:20px;top:18px;max-width:min(440px,calc(100vw - 40px));padding:14px 16px;border:1px solid #ffffff24;border-radius:12px;background:#0c1b2bd9;backdrop-filter:blur(8px);font-size:13px;line-height:1.6}
+    .panel h1{font-size:16px;margin:0 0 5px;font-weight:600}.panel p{margin:4px 0;color:#c0ccd4}
+    .panel a{color:#b8d5e4}.hint{position:fixed;right:18px;bottom:16px;color:#d1dce2aa;font-size:12px}
+  </style>
+</head>
+<body>
+  <div id="preview" aria-label="连续山脊 WebGL 原型"></div>
+  <aside class="panel">
+    <h1>连续山脊 · 独立 WebGL 预览</h1>
+    <p>这里只加载山脊原型，不加载主场景、树木、API 或任何用户数据。</p>
+    <p>检查重点：山脊连续性、顶点渐变、前后层次、法线和绘制稳定性。</p>
+    <p><a href="/">返回文字圣诞树</a></p>
+  </aside>
+  <div class="hint">拖动旋转 · 滚轮缩放 · 双击复位</div>
+  <script type="module" src="/src/mountain-ridge-preview.js"></script>
+</body>
+</html>
