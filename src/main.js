@@ -54,7 +54,7 @@ controls.maxDistance = 24;
 controls.maxPolarAngle = Math.PI * 0.48;
 controls.minPolarAngle = Math.PI * 0.12;
 
-scene.add(new THREE.HemisphereLight(0xc6d9ec, 0x17251f, 1.12));
+scene.add(new THREE.HemisphereLight(0x34445f, 0x101a30, 0.52));
 const moon = new THREE.DirectionalLight(0xc5d9f4, 2.85);
 moon.position.set(-9, 14, 7);
 moon.castShadow = true;
@@ -73,6 +73,10 @@ scene.add(moon);
 const warm = new THREE.PointLight(0xffc477, 64, 18, 2);
 warm.position.set(4, 5, -3);
 scene.add(warm);
+const cabinKey = new THREE.DirectionalLight(0xffc16e, 2.25);
+cabinKey.position.set(8, 7, 2);
+cabinKey.target.position.set(0, 3.2, 0);
+scene.add(cabinKey, cabinKey.target); // warm key from the cabin side
 const fill = new THREE.PointLight(0x8fb9d9, 22, 20, 2);
 fill.position.set(-5, 4, 4);
 scene.add(fill);
@@ -115,7 +119,7 @@ rootSnow.scale.set(2.45, 0.48, 2.15);
 rootSnow.position.set(0, 0.02, 0);
 rootSnow.receiveShadow = true;
 rootSnow.castShadow = true;
-rootSnow.visible = true;
+rootSnow.visible = false;
 scene.add(rootSnow);
 for (let i = 0; i < 16; i++) {
   const drift = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), rootSnowMat);
@@ -123,7 +127,7 @@ for (let i = 0; i < 16; i++) {
   drift.scale.set(0.72 + (0.5 + 0.5 * Math.sin(i * 12.7)) * 0.8, 0.13 + (0.5 + 0.5 * Math.sin(i * 7.3)) * 0.12, 0.58 + (0.5 + 0.5 * Math.sin(i * 9.1)) * 0.65);
   drift.position.set(Math.cos(angle) * (2.0 + (0.5 + 0.5 * Math.sin(i * 5.9)) * 0.55), -0.045, Math.sin(angle) * (1.8 + (0.5 + 0.5 * Math.sin(i * 8.7)) * 0.45));
   drift.receiveShadow = true;
-  drift.visible = true;
+  drift.visible = false;
   scene.add(drift);
 }
 
@@ -132,9 +136,9 @@ const contactCanvas = document.createElement('canvas');
 contactCanvas.width = contactCanvas.height = 256;
 const contactCtx = contactCanvas.getContext('2d');
 const contactGradient = contactCtx.createRadialGradient(128, 128, 5, 128, 128, 126);
-contactGradient.addColorStop(0, 'rgba(13,18,48,0.72)');
-contactGradient.addColorStop(0.28, 'rgba(24,30,66,0.48)');
-contactGradient.addColorStop(0.62, 'rgba(36,45,88,0.20)');
+contactGradient.addColorStop(0, 'rgba(10,17,42,0.82)');
+contactGradient.addColorStop(0.28, 'rgba(20,29,58,0.58)');
+contactGradient.addColorStop(0.62, 'rgba(34,45,78,0.24)');
 contactGradient.addColorStop(1, 'rgba(36,45,88,0)');
 contactCtx.fillStyle = contactGradient;
 contactCtx.fillRect(0, 0, 256, 256);
@@ -144,7 +148,7 @@ const contactShadow = new THREE.Mesh(
   new THREE.MeshBasicMaterial({ map: contactTexture, transparent: true, depthWrite: false, opacity: 0.72 })
 );
 contactShadow.rotation.x = -Math.PI / 2;
-contactShadow.position.set(0, 0.016, 2.35);
+contactShadow.position.set(0, 0.016, 0.35);
 contactShadow.visible = true;
 scene.add(contactShadow);
 function addGroundContactShadow(parent, x, z, width, depth, opacity = 0.48) {
@@ -368,7 +372,7 @@ const garland = new THREE.Mesh(
 garland.castShadow = true;
 treeGroup.add(garland);
 const bulbGeo = new THREE.SphereGeometry(0.060, 12, 10);
-const GLOW_EMISSIVE_BASE = 1.85;
+const GLOW_EMISSIVE_BASE = 3.1;
 const bulbMat = new THREE.MeshStandardMaterial({
   color: 0xffedc2, emissive: 0xffa52f, emissiveIntensity: GLOW_EMISSIVE_BASE,
   roughness: 0.22, metalness: 0.05
@@ -382,7 +386,7 @@ glowGradient.addColorStop(0.20, 'rgba(255,190,95,0.30)');
 glowGradient.addColorStop(1, 'rgba(255,170,70,0)');
 glowCtx.fillStyle = glowGradient; glowCtx.fillRect(0, 0, 128, 128);
 const glowTexture = new THREE.CanvasTexture(glowCanvas);
-const glowMaterial = new THREE.SpriteMaterial({ map: glowTexture, color: 0xffd28a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.58 });
+const glowMaterial = new THREE.SpriteMaterial({ map: glowTexture, color: 0xffd28a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.82 });
 const bulbSprites = [];
 const bulbGlowAnimations = [];
 const tinyBulbGlowAnimations = [];
@@ -410,7 +414,7 @@ for (let i = 0; i < 110; i += 2) {
   treeGroup.add(halo); bulbSprites.push(halo);
   bulbGlowAnimations.push({ sprite: halo, baseSize: 0.50, cycle: makeBreathCycle() });
   if (i % 16 === 0) {
-    const point = new THREE.PointLight(0xffc477, 1.65, 3.0, 2);
+    const point = new THREE.PointLight(0xffc477, 2.8, 3.6, 2);
     point.position.copy(p); treeGroup.add(point); garlandLights.push(point);
     garlandLightCycles.push(makeBreathCycle());
   }
@@ -1868,6 +1872,5 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
   renderer.setPixelRatio(renderPixelRatio);
-  composer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.15));
-  composer.setSize(innerWidth, innerHeight);
+  // Direct renderer preserves the transparent canvas alpha channel.
 });
