@@ -20,7 +20,7 @@ button { cursor: pointer; }
   content: "";
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: 0;
   pointer-events: none;
   background:
     radial-gradient(ellipse 36% 68% at 50% 55%, rgba(4, 13, 27, .38) 0%, rgba(4, 13, 27, .17) 52%, transparent 100%),
@@ -28,7 +28,7 @@ button { cursor: pointer; }
     url('/winter-aurora-bg.webp') center center / cover no-repeat;
   transform: translateZ(0);
 }
-#scene { position: absolute; inset: 0; z-index: -1; }
+#scene { position: absolute; inset: 0; z-index: 1; pointer-events: auto; }
 #scene canvas { display: block; width: 100%; height: 100%; touch-action: none; background: transparent; }
 .topbar {
   position: absolute; z-index: 2; top: 0; left: 0; right: 0;
