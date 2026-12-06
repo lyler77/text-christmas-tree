@@ -1465,6 +1465,7 @@ function setEnvironment(name) {
 }
 
 environmentButtons.forEach(button => button.addEventListener('click', () => setEnvironment(button.dataset.scene)));
+setEnvironment('forest');
 
 // Application state and real API integration.
 const entryContext = readEntryContext();
