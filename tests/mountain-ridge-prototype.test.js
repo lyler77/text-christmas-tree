@@ -1,44 +1,56 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMountainRidgeGeometry, createMountainRidgeMaterial } from '../src/mountain-ridge-prototype.js';
+import {
+  createMountainRidgeGeometry,
+  createMountainRidgeMaterial,
+  createMountainBaseFog
+} from '../src/mountain-ridge-prototype.js';
 
-const peaks = [
-  { at: 0.15, width: 0.10, height: 4.2 },
-  { at: 0.42, width: 0.12, height: 5.1 },
-  { at: 0.72, width: 0.11, height: 4.6 }
+const ridgePoints = [
+  { x: 0, height: 1 }, { x: 0.18, height: 5 },
+  { x: 0.31, height: 2 }, { x: 0.56, height: 7 },
+  { x: 0.72, height: 2.5 }, { x: 0.9, height: 6 }, { x: 1, height: 1 }
 ];
 
-test('prototype creates a continuous indexed ridge with aligned attributes', () => {
-  const geometry = createMountainRidgeGeometry({ segments: 32, rows: 3, peaks });
-  const vertexCount = geometry.attributes.position.count;
-  assert.equal(vertexCount, 33 * 3);
-  for (const attribute of Object.values(geometry.attributes)) {
-    assert.equal(attribute.count, vertexCount);
+test('creates a faceted angular silhouette with finite aligned attributes', () => {
+  const geometry = createMountainRidgeGeometry({ ridgePoints });
+  assert.equal(geometry.attributes.position.count, geometry.attributes.color.count);
+  assert.equal(geometry.attributes.normal.count, geometry.attributes.position.count);
+  assert.ok(geometry.attributes.position.count > ridgePoints.length * 3);
+  for (const name of ['position', 'color', 'normal']) {
+    assert.ok([...geometry.attributes[name].array].every(Number.isFinite), name + ' contains non-finite values');
   }
-  assert.equal(geometry.index.count, 32 * 2 * 6);
-  assert.equal(geometry.attributes.normal.count, vertexCount);
+  assert.equal(geometry.index, null);
   geometry.dispose();
 });
 
-test('prototype produces finite positions, colors and normals', () => {
-  const geometry = createMountainRidgeGeometry({ segments: 24, rows: 4, peaks });
-  for (const name of ['position', 'color', 'normal', 'uv']) {
-    const values = geometry.attributes[name].array;
-    assert.ok([...values].every(Number.isFinite), `${name} contains a non-finite value`);
-  }
-  geometry.dispose();
+test('ridge silhouette is built from flat triangle faces and snow facets', () => {
+  const geometry = createMountainRidgeGeometry({ ridgePoints, snow: true });
+  assert.equal(geometry.attributes.position.count % 3, 0);
+  const noSnow = createMountainRidgeGeometry({ ridgePoints, snow: false });
+  assert.ok(geometry.attributes.position.count > noSnow.attributes.position.count);
+  geometry.dispose(); noSnow.dispose();
 });
 
-test('prototype material uses vertex colors and opaque rendering', () => {
-  const material = createMountainRidgeMaterial();
-  assert.equal(material.vertexColors, true);
-  assert.equal(material.transparent, false);
-  assert.equal(material.side, 2);
+test('material supports far-layer opacity and flat shading', () => {
+  const material = createMountainRidgeMaterial({ opacity: 0.62 });
+  assert.equal(material.transparent, true);
+  assert.equal(material.depthWrite, false);
+  assert.equal(material.opacity, 0.62);
+  assert.equal(material.flatShading, true);
   material.dispose();
 });
 
-test('rejects invalid topology settings', () => {
-  assert.throws(() => createMountainRidgeGeometry({ segments: 1 }), /segments/);
-  assert.throws(() => createMountainRidgeGeometry({ rows: 1 }), /rows/);
-  assert.throws(() => createMountainRidgeGeometry({ xMin: 2, xMax: 1 }), /width/);
+test('base fog uses a four-component vertex color gradient', () => {
+  const fog = createMountainBaseFog();
+  assert.equal(fog.geometry.attributes.color.itemSize, 4);
+  assert.equal(fog.geometry.attributes.color.count, 4);
+  assert.equal(fog.material.transparent, true);
+  fog.geometry.dispose(); fog.material.dispose();
+});
+
+test('rejects malformed ridge point data', () => {
+  assert.throws(() => createMountainRidgeGeometry({ ridgePoints: [] }), /ridgePoints/);
+  assert.throws(() => createMountainRidgeGeometry({ ridgePoints: [{x:0,height:1},{x:0.8,height:2},{x:0.4,height:3}] }), /sorted/);
+  assert.throws(() => createMountainRidgeGeometry({ ridgePoints: [{x:0,height:-1},{x:0.5,height:2},{x:1,height:1}] }), /normalized/);
 });
